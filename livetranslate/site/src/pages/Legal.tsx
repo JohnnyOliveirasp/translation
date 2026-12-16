@@ -8,7 +8,7 @@
 import { LANGS, useLang } from '../i18n';
 import { LEGAL, type Doc } from '../i18n/legal';
 
-const ATUALIZADO = '2026-09-22';
+const ATUALIZADO = '2026-12-16';
 const CONTATO = 'johnny.oliveira@jcsolutionsus.com';
 
 function Shell({ doc }: { doc: 'privacidade' | 'termos' }) {

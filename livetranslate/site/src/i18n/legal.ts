@@ -1,6 +1,8 @@
 // Textos de /privacy e /terms nos 3 idiomas do site (22/09/2026 — antes só em inglês).
-// Texto padrão de SaaS escrito pelo agente em 07/09; o Johnny ainda precisa revisar os
-// dados legais. Ao mudar um idioma, mudar os três — a estrutura (seções) é a mesma.
+// Texto padrão de SaaS escrito pelo agente em 07/09; revisado em 16/12 contra o produto real
+// (fornecedores, registros com IP, modo privado, teto de horas, pacotes, fim do teste).
+// O Johnny ainda precisa revisar os dados legais (nome da empresa, foro). Ao mudar um idioma,
+// mudar os três — a estrutura (seções) é a mesma.
 import type { Lang } from './dictionary';
 
 export type Bloco = { h?: string; p: string; b?: string };   // b = começo em negrito
@@ -16,14 +18,15 @@ export const LEGAL: Record<Lang, Legal> = {
       blocos: [
         { p: 'LiveTranslate (“we”, “us”) provides live translation for churches and events at livetranslate.church. This policy explains what we collect and how we use it.' },
         { h: 'What we collect', b: 'Account data.', p: 'When a church creates an account we collect a name, email address and password — or, if you sign in with Google, the name and email address Google shares with us. We never see your Google password.' },
-        { b: 'Church data.', p: 'Church name, public page address, logo, languages offered, and team member emails invited by the church admin.' },
+        { b: 'Church data.', p: 'Church name, public page address, logo, country and time zone, languages offered, and team member emails invited by the church admin.' },
+        { b: 'Listeners.', p: 'Listeners do not need an account. We count how many people are connected to each language, but we do not identify individual listeners.' },
         { b: 'Listener emails (optional).', p: 'Listeners may opt in with their email to receive the sermon transcript. We use it only for that purpose, and only for the church the listener subscribed to.' },
-        { b: 'Service audio and transcripts.', p: 'During a live service, the speaker’s audio is processed in real time to produce translated audio and captions, and transcripts are stored so the church can download sermon PDFs. Audio is not kept after processing; transcripts belong to the church.' },
-        { b: 'Technical data.', p: 'Basic logs (timestamps, connection counts, errors) needed to operate and improve the service. We do not sell data or run third-party advertising.' },
-        { h: 'How we use it', p: 'To provide live translation, generate sermon transcripts, let churches manage their team, send service-related email (such as the sermon PDF), and keep the service secure and billed correctly.' },
-        { h: 'Who we share it with', p: 'Only the processors needed to run the service: hosting, database and authentication (Supabase), real-time audio (LiveKit), speech translation (Google), email delivery (Resend) and payments when applicable (Stripe). Each receives only what it needs.' },
-        { h: 'Your choices', p: 'Church admins can edit or delete their church data in the dashboard. Listeners can unsubscribe from sermon emails at any time, using the link in every email. To delete your account or request your data, email us.' },
-        { h: 'Security & retention', p: 'Data is stored with encryption in transit and at rest by our providers. We keep data while the account is active; deleted accounts are removed within a reasonable period, except where the law requires otherwise.' },
+        { b: 'Service audio and transcripts.', p: 'During a live service, the speaker’s audio is processed in real time to produce translated audio, and transcripts are stored so the church can download sermon PDFs and email them to listeners. Audio is not kept after processing; transcripts belong to the church. When the church turns on private mode (for example, for an internal meeting), nothing is transcribed or stored.' },
+        { b: 'Technical data.', p: 'Server logs (IP address, browser type, timestamps, connection counts, errors) and, on the operator’s computer, the music/speech detector readings. We use them only to operate, secure and improve the service. We do not sell data or run third-party advertising.' },
+        { h: 'How we use it', p: 'To provide live translation, generate sermon transcripts, let churches manage their team, send service-related email (such as the sermon PDF, usage alerts and billing notices), and keep the service secure and billed correctly.' },
+        { h: 'Who we share it with', p: 'Only the providers needed to run the service: server hosting (Hetzner), network protection and delivery (Cloudflare), database and authentication (Supabase), real-time audio (LiveKit), speech translation (Google Gemini), email delivery (Resend) and payments (Stripe). Each receives only what it needs. These providers may process data outside your country, including in the European Union and the United States.' },
+        { h: 'Your choices and rights', p: 'Church admins can edit or delete their church data in the dashboard. Listeners can unsubscribe from sermon emails at any time, using the link in every email. Depending on where you live (for example, under the GDPR in Europe or the LGPD in Brazil), you may have the right to access, correct, export or delete your data. To exercise these rights, delete your account or request your data, email us.' },
+        { h: 'Security & retention', p: 'Data is stored with encryption in transit and at rest by our providers. We keep account data and transcripts while the account is active, and listener emails until the listener unsubscribes. Deleted accounts are removed within a reasonable period, except where the law requires otherwise.' },
         { h: 'Changes', p: 'If this policy changes materially, we will note it here with a new date.' },
       ],
     },
@@ -32,7 +35,9 @@ export const LEGAL: Record<Lang, Legal> = {
       blocos: [
         { p: 'By using LiveTranslate (livetranslate.church) you agree to these terms.' },
         { h: 'The service', p: 'LiveTranslate provides real-time translation of live speech for churches and events, plus automatic transcripts. Translations are generated by machine and may contain inaccuracies; they are an aid, not a certified translation.' },
-        { h: 'Accounts & subscriptions', p: 'The church admin is responsible for the account, its team members and its content. Paid plans renew monthly and can be cancelled anytime from the dashboard; the trial period is free and requires no card.' },
+        { h: 'Free trial', p: 'New churches get a free trial that requires no card. When the trial ends, broadcasting stops until the church subscribes; the church’s data stays in place.' },
+        { h: 'Plans, usage & payment', p: 'Paid plans are billed monthly and renew automatically until cancelled; you can cancel anytime from the dashboard, and the plan stays active until the end of the period already paid. Each plan includes a monthly amount of translation hours, counted per language (one hour translated into two languages counts as two hours). Above that amount the church can buy extra-hour packs, which are a one-time payment and expire after the period shown at purchase. If the monthly amount and the packs run out, new languages cannot be started until the next month.' },
+        { h: 'Church responsibilities', p: 'The church admin is responsible for the account, its team members and its content, and for letting attendees know that the service is translated and transcribed.' },
         { h: 'Acceptable use', p: 'Use the service only for lawful purposes and content you have the right to broadcast. We may suspend accounts that abuse the platform or put its operation at risk.' },
         { h: 'Content', p: 'Your sermons, transcripts and logo remain yours. You grant us only the license needed to process and deliver them through the service.' },
         { h: 'Liability', p: 'The service is provided “as is”. To the extent permitted by law, we are not liable for indirect damages or for inaccuracies in machine translation.' },
@@ -40,7 +45,6 @@ export const LEGAL: Record<Lang, Legal> = {
       ],
     },
   },
-
   es: {
     atualizado: 'Última actualización:',
     duvidas: '¿Preguntas? Escríbenos a',
@@ -49,31 +53,33 @@ export const LEGAL: Record<Lang, Legal> = {
       blocos: [
         { p: 'LiveTranslate (“nosotros”) ofrece traducción en vivo para iglesias y eventos en livetranslate.church. Esta política explica qué datos recopilamos y cómo los usamos.' },
         { h: 'Qué recopilamos', b: 'Datos de la cuenta.', p: 'Cuando una iglesia crea una cuenta, recopilamos nombre, correo electrónico y contraseña — o, si inicias sesión con Google, el nombre y el correo que Google comparte con nosotros. Nunca vemos tu contraseña de Google.' },
-        { b: 'Datos de la iglesia.', p: 'Nombre de la iglesia, dirección de su página pública, logo, idiomas ofrecidos y los correos de los miembros del equipo invitados por el administrador.' },
-        { b: 'Correos de los oyentes (opcional).', p: 'Los oyentes pueden dejar su correo para recibir la transcripción del sermón. Lo usamos solo para eso, y solo para la iglesia en la que se inscribieron.' },
-        { b: 'Audio y transcripciones del culto.', p: 'Durante un culto en vivo, el audio del predicador se procesa en tiempo real para producir el audio traducido y los subtítulos, y las transcripciones se guardan para que la iglesia pueda descargar los PDF de los sermones. El audio no se conserva después del procesamiento; las transcripciones pertenecen a la iglesia.' },
-        { b: 'Datos técnicos.', p: 'Registros básicos (horarios, número de conexiones, errores) necesarios para operar y mejorar el servicio. No vendemos datos ni mostramos publicidad de terceros.' },
-        { h: 'Cómo los usamos', p: 'Para ofrecer la traducción en vivo, generar las transcripciones de los sermones, permitir que las iglesias administren su equipo, enviar correos relacionados con el servicio (como el PDF del sermón) y mantener el servicio seguro y correctamente facturado.' },
-        { h: 'Con quién los compartimos', p: 'Solo con los proveedores necesarios para operar el servicio: alojamiento, base de datos y autenticación (Supabase), audio en tiempo real (LiveKit), traducción de voz (Google), envío de correos (Resend) y pagos, cuando corresponda (Stripe). Cada uno recibe solo lo que necesita.' },
-        { h: 'Tus opciones', p: 'Los administradores de la iglesia pueden editar o eliminar los datos de su iglesia en el panel. Los oyentes pueden darse de baja de los correos del sermón en cualquier momento, con el enlace que va en cada correo. Para eliminar tu cuenta o solicitar tus datos, escríbenos.' },
-        { h: 'Seguridad y conservación', p: 'Nuestros proveedores guardan los datos con cifrado en tránsito y en reposo. Conservamos los datos mientras la cuenta esté activa; las cuentas eliminadas se borran en un plazo razonable, salvo cuando la ley exija lo contrario.' },
-        { h: 'Cambios', p: 'Si esta política cambia de forma importante, lo indicaremos aquí con una nueva fecha.' },
+        { b: 'Datos de la iglesia.', p: 'Nombre de la iglesia, dirección de la página pública, logo, país y zona horaria, idiomas ofrecidos y los correos de los miembros del equipo invitados por el administrador.' },
+        { b: 'Oyentes.', p: 'Los oyentes no necesitan una cuenta. Contamos cuántas personas están conectadas a cada idioma, pero no identificamos a cada oyente.' },
+        { b: 'Correos de los oyentes (opcional).', p: 'Los oyentes pueden dejar su correo para recibir la transcripción del sermón. Lo usamos solo para eso, y solo para la iglesia en la que la persona se suscribió.' },
+        { b: 'Audio y transcripciones del culto.', p: 'Durante un culto en vivo, el audio del predicador se procesa en tiempo real para generar el audio traducido, y las transcripciones se guardan para que la iglesia pueda descargar los PDF de los sermones y enviarlos por correo a los oyentes. El audio no se guarda después del procesamiento; las transcripciones pertenecen a la iglesia. Cuando la iglesia activa el modo privado (por ejemplo, para una reunión interna), no se transcribe ni se guarda nada.' },
+        { b: 'Datos técnicos.', p: 'Registros del servidor (dirección IP, tipo de navegador, horarios, número de conexiones, errores) y, en la computadora del operador, las lecturas del detector de música/voz. Los usamos solo para operar, proteger y mejorar el servicio. No vendemos datos ni mostramos publicidad de terceros.' },
+        { h: 'Cómo los usamos', p: 'Para ofrecer la traducción en vivo, generar las transcripciones de los sermones, permitir que las iglesias gestionen su equipo, enviar correos relacionados con el servicio (como el PDF del sermón, avisos de uso y de cobro) y mantener el servicio seguro y cobrado correctamente.' },
+        { h: 'Con quién los compartimos', p: 'Solo con los proveedores necesarios para operar el servicio: alojamiento del servidor (Hetzner), protección y entrega de red (Cloudflare), base de datos y autenticación (Supabase), audio en tiempo real (LiveKit), traducción de voz (Google Gemini), envío de correos (Resend) y pagos (Stripe). Cada uno recibe solo lo que necesita. Estos proveedores pueden procesar datos fuera de tu país, incluso en la Unión Europea y en los Estados Unidos.' },
+        { h: 'Tus opciones y derechos', p: 'Los administradores de la iglesia pueden editar o eliminar los datos de la iglesia en el panel. Los oyentes pueden darse de baja de los correos de los sermones en cualquier momento, con el enlace que va en cada correo. Según donde vivas (por ejemplo, bajo el RGPD en Europa o la LGPD en Brasil), puedes tener derecho a acceder, corregir, exportar o eliminar tus datos. Para ejercer esos derechos, eliminar tu cuenta o pedir tus datos, escríbenos.' },
+        { h: 'Seguridad y conservación', p: 'Nuestros proveedores guardan los datos con cifrado en tránsito y en reposo. Conservamos los datos de la cuenta y las transcripciones mientras la cuenta esté activa, y los correos de los oyentes hasta que se den de baja. Las cuentas eliminadas se borran en un plazo razonable, salvo cuando la ley exija lo contrario.' },
+        { h: 'Cambios', p: 'Si esta política cambia de forma relevante, lo indicaremos aquí con una nueva fecha.' },
       ],
     },
     termos: {
-      titulo: 'Términos del servicio',
+      titulo: 'Términos de servicio',
       blocos: [
         { p: 'Al usar LiveTranslate (livetranslate.church) aceptas estos términos.' },
-        { h: 'El servicio', p: 'LiveTranslate ofrece traducción en tiempo real de la palabra hablada para iglesias y eventos, además de transcripciones automáticas. Las traducciones son generadas por máquina y pueden contener imprecisiones; son una ayuda, no una traducción certificada.' },
-        { h: 'Cuentas y suscripciones', p: 'El administrador de la iglesia es responsable de la cuenta, de los miembros de su equipo y de su contenido. Los planes pagos se renuevan mensualmente y se pueden cancelar en cualquier momento desde el panel; el período de prueba es gratuito y no requiere tarjeta.' },
-        { h: 'Uso aceptable', p: 'Usa el servicio solo para fines legales y con contenido que tengas derecho a transmitir. Podemos suspender cuentas que abusen de la plataforma o pongan en riesgo su funcionamiento.' },
+        { h: 'El servicio', p: 'LiveTranslate ofrece traducción en tiempo real del habla en vivo para iglesias y eventos, además de transcripciones automáticas. Las traducciones son generadas por máquina y pueden contener imprecisiones; son una ayuda, no una traducción certificada.' },
+        { h: 'Prueba gratuita', p: 'Las iglesias nuevas reciben una prueba gratuita que no pide tarjeta. Cuando la prueba termina, la transmisión se detiene hasta que la iglesia se suscriba; los datos de la iglesia se mantienen.' },
+        { h: 'Planes, uso y pago', p: 'Los planes pagos se cobran cada mes y se renuevan automáticamente hasta que se cancelen; puedes cancelar en cualquier momento desde el panel, y el plan sigue activo hasta el final del período ya pagado. Cada plan incluye una cantidad mensual de horas de traducción, contadas por idioma (una hora traducida a dos idiomas cuenta como dos horas). Por encima de esa cantidad, la iglesia puede comprar paquetes de horas extra, que son un pago único y vencen después del período indicado en la compra. Si se agotan la cantidad mensual y los paquetes, no se pueden iniciar idiomas nuevos hasta el mes siguiente.' },
+        { h: 'Responsabilidades de la iglesia', p: 'El administrador de la iglesia es responsable de la cuenta, de los miembros del equipo y del contenido, y de informar a los asistentes que el servicio se traduce y se transcribe.' },
+        { h: 'Uso aceptable', p: 'Usa el servicio solo con fines legales y con contenido que tengas derecho a transmitir. Podemos suspender cuentas que abusen de la plataforma o pongan en riesgo su funcionamiento.' },
         { h: 'Contenido', p: 'Tus sermones, transcripciones y logo siguen siendo tuyos. Nos concedes solo la licencia necesaria para procesarlos y entregarlos a través del servicio.' },
-        { h: 'Responsabilidad', p: 'El servicio se ofrece “tal como está”. En la medida en que la ley lo permita, no somos responsables por daños indirectos ni por imprecisiones de la traducción automática.' },
-        { h: 'Cambios', p: 'Podemos actualizar estos términos; seguir usando el servicio después de una actualización implica aceptarla. Los cambios importantes se indicarán aquí con una nueva fecha.' },
+        { h: 'Responsabilidad', p: 'El servicio se ofrece “tal cual”. En la medida permitida por la ley, no somos responsables de daños indirectos ni de imprecisiones de la traducción automática.' },
+        { h: 'Cambios', p: 'Podemos actualizar estos términos; seguir usando el servicio después de una actualización significa aceptarla. Los cambios relevantes se indicarán aquí con una nueva fecha.' },
       ],
     },
   },
-
   pt: {
     atualizado: 'Última atualização:',
     duvidas: 'Dúvidas? Fale com a gente em',
@@ -82,14 +88,15 @@ export const LEGAL: Record<Lang, Legal> = {
       blocos: [
         { p: 'O LiveTranslate (“nós”) oferece tradução ao vivo para igrejas e eventos em livetranslate.church. Esta política explica quais dados coletamos e como os usamos.' },
         { h: 'O que coletamos', b: 'Dados da conta.', p: 'Quando uma igreja cria uma conta, coletamos nome, e-mail e senha — ou, se você entrar com o Google, o nome e o e-mail que o Google compartilha conosco. Nunca vemos a sua senha do Google.' },
-        { b: 'Dados da igreja.', p: 'Nome da igreja, endereço da página pública, logo, idiomas oferecidos e os e-mails dos membros da equipe convidados pelo administrador.' },
+        { b: 'Dados da igreja.', p: 'Nome da igreja, endereço da página pública, logo, país e fuso horário, idiomas oferecidos e os e-mails dos membros da equipe convidados pelo administrador.' },
+        { b: 'Ouvintes.', p: 'Os ouvintes não precisam de conta. Contamos quantas pessoas estão conectadas em cada idioma, mas não identificamos cada ouvinte.' },
         { b: 'E-mails dos ouvintes (opcional).', p: 'Os ouvintes podem deixar o e-mail para receber a transcrição da pregação. Usamos o e-mail só para isso, e só para a igreja em que a pessoa se inscreveu.' },
-        { b: 'Áudio e transcrições do culto.', p: 'Durante um culto ao vivo, o áudio do pregador é processado em tempo real para gerar o áudio traduzido e as legendas, e as transcrições são guardadas para que a igreja possa baixar os PDFs das pregações. O áudio não é guardado depois do processamento; as transcrições pertencem à igreja.' },
-        { b: 'Dados técnicos.', p: 'Registros básicos (horários, número de conexões, erros) necessários para operar e melhorar o serviço. Não vendemos dados nem exibimos publicidade de terceiros.' },
-        { h: 'Como usamos', p: 'Para oferecer a tradução ao vivo, gerar as transcrições das pregações, permitir que as igrejas gerenciem a equipe, enviar e-mails ligados ao serviço (como o PDF da pregação) e manter o serviço seguro e cobrado corretamente.' },
-        { h: 'Com quem compartilhamos', p: 'Só com os fornecedores necessários para operar o serviço: hospedagem, banco de dados e autenticação (Supabase), áudio em tempo real (LiveKit), tradução de voz (Google), envio de e-mails (Resend) e pagamentos, quando houver (Stripe). Cada um recebe apenas o que precisa.' },
-        { h: 'Suas escolhas', p: 'Os administradores da igreja podem editar ou excluir os dados da igreja no painel. Os ouvintes podem cancelar os e-mails das pregações a qualquer momento, pelo link que vai em cada e-mail. Para excluir sua conta ou pedir seus dados, escreva para nós.' },
-        { h: 'Segurança e guarda', p: 'Nossos fornecedores guardam os dados com criptografia em trânsito e em repouso. Mantemos os dados enquanto a conta estiver ativa; contas excluídas são apagadas em prazo razoável, exceto quando a lei exigir o contrário.' },
+        { b: 'Áudio e transcrições do culto.', p: 'Durante um culto ao vivo, o áudio do pregador é processado em tempo real para gerar o áudio traduzido, e as transcrições são guardadas para que a igreja possa baixar os PDFs das pregações e enviá-los por e-mail aos ouvintes. O áudio não é guardado depois do processamento; as transcrições pertencem à igreja. Quando a igreja liga o modo privado (por exemplo, numa reunião interna), nada é transcrito nem guardado.' },
+        { b: 'Dados técnicos.', p: 'Registros do servidor (endereço IP, tipo de navegador, horários, número de conexões, erros) e, no computador do operador, as leituras do detector de música/fala. Usamos esses dados só para operar, proteger e melhorar o serviço. Não vendemos dados nem exibimos publicidade de terceiros.' },
+        { h: 'Como usamos', p: 'Para oferecer a tradução ao vivo, gerar as transcrições das pregações, permitir que as igrejas gerenciem a equipe, enviar e-mails ligados ao serviço (como o PDF da pregação, avisos de uso e de cobrança) e manter o serviço seguro e cobrado corretamente.' },
+        { h: 'Com quem compartilhamos', p: 'Só com os fornecedores necessários para operar o serviço: hospedagem do servidor (Hetzner), proteção e entrega de rede (Cloudflare), banco de dados e autenticação (Supabase), áudio em tempo real (LiveKit), tradução de voz (Google Gemini), envio de e-mails (Resend) e pagamentos (Stripe). Cada um recebe apenas o que precisa. Esses fornecedores podem tratar dados fora do seu país, inclusive na União Europeia e nos Estados Unidos.' },
+        { h: 'Suas escolhas e direitos', p: 'Os administradores da igreja podem editar ou excluir os dados da igreja no painel. Os ouvintes podem cancelar os e-mails das pregações a qualquer momento, pelo link que vai em cada e-mail. Dependendo de onde você mora (por exemplo, pela LGPD no Brasil ou pelo GDPR na Europa), você pode ter direito de acessar, corrigir, exportar ou excluir seus dados. Para exercer esses direitos, excluir sua conta ou pedir seus dados, escreva para nós.' },
+        { h: 'Segurança e guarda', p: 'Nossos fornecedores guardam os dados com criptografia em trânsito e em repouso. Mantemos os dados da conta e as transcrições enquanto a conta estiver ativa, e os e-mails dos ouvintes até a pessoa cancelar a inscrição. Contas excluídas são apagadas em prazo razoável, exceto quando a lei exigir o contrário.' },
         { h: 'Mudanças', p: 'Se esta política mudar de forma relevante, vamos indicar aqui, com uma nova data.' },
       ],
     },
@@ -98,7 +105,9 @@ export const LEGAL: Record<Lang, Legal> = {
       blocos: [
         { p: 'Ao usar o LiveTranslate (livetranslate.church), você concorda com estes termos.' },
         { h: 'O serviço', p: 'O LiveTranslate oferece tradução em tempo real da fala ao vivo para igrejas e eventos, além de transcrições automáticas. As traduções são geradas por máquina e podem conter imprecisões; são um apoio, não uma tradução juramentada.' },
-        { h: 'Contas e assinaturas', p: 'O administrador da igreja é responsável pela conta, pelos membros da equipe e pelo conteúdo. Os planos pagos renovam todo mês e podem ser cancelados a qualquer momento pelo painel; o período de teste é gratuito e não pede cartão.' },
+        { h: 'Teste grátis', p: 'Igrejas novas ganham um período de teste grátis, sem cartão. Quando o teste termina, a transmissão para até a igreja assinar; os dados da igreja continuam guardados.' },
+        { h: 'Planos, uso e pagamento', p: 'Os planos pagos são cobrados todo mês e renovam sozinhos até serem cancelados; você pode cancelar a qualquer momento pelo painel, e o plano continua ativo até o fim do período já pago. Cada plano inclui uma quantidade mensal de horas de tradução, contadas por idioma (uma hora traduzida para dois idiomas conta como duas horas). Acima dessa quantidade, a igreja pode comprar pacotes de horas extras, que são pagamento único e vencem depois do prazo mostrado na compra. Se a quantidade do mês e os pacotes acabarem, não dá para abrir idiomas novos até o mês seguinte.' },
+        { h: 'Responsabilidades da igreja', p: 'O administrador da igreja é responsável pela conta, pelos membros da equipe e pelo conteúdo, e por avisar os presentes que o culto é traduzido e transcrito.' },
         { h: 'Uso aceitável', p: 'Use o serviço apenas para fins legais e com conteúdo que você tenha o direito de transmitir. Podemos suspender contas que abusem da plataforma ou coloquem o funcionamento dela em risco.' },
         { h: 'Conteúdo', p: 'Suas pregações, transcrições e logo continuam sendo seus. Você nos concede apenas a licença necessária para processá-los e entregá-los por meio do serviço.' },
         { h: 'Responsabilidade', p: 'O serviço é oferecido “no estado em que se encontra”. Na medida permitida por lei, não nos responsabilizamos por danos indiretos nem por imprecisões da tradução automática.' },
