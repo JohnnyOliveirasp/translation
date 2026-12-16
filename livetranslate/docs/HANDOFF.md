@@ -343,3 +343,23 @@ Pedido do Johnny ("vamos criar um action"). Repo `JohnnyOliveirasp/translation`,
 - **Fase 2 — YouTube/Facebook Live:** imagem + áudio via ffmpeg, uma live por idioma; YouTube ~10 lives simultâneas por canal; Facebook pela Página LiveTranslate + crosspost para a da igreja. Discutir depois.
 - Detalhes completos (pesquisa de plataformas, custos, riscos) na memória do agente `fase-ao-vivo-em-casa`.
 
+
+## 32. REVISÃO GERAL + CORREÇÕES (16/12/2026) — PRÓXIMO AGENTE COMECE AQUI
+
+**No ar (main, deploy verificado):**
+- `91ad6b4` pós-culto de novembro: trava 1 ponte por igreja+idioma (`request` com promessa em andamento; `start()` aborta se parado no meio); End broadcast 1 clique (botão + engine idempotente + `stopAll` serializado); tradução só com PC do broadcast no ar (`c.noAr`, 409 `not-live`; ouvinte mostra "ainda não começou"/"terminou" em 17 idiomas e reconecta sozinho); **escriba do sermão** escolhida DEPOIS do `start()` (antes: ponte nova com `running=false` → culto de 1 idioma nunca gravava o original — 01/11, 08/11, 22/11 perdidos); encerramento automático 15 min sem sinal do PC (lote do detector); migration 0015 `church_audit` (quem liga/desliga Reunião privada) + "Última mudança" em Configurações.
+- `41ddcc5` dia do culto fixado no início, fuso da igreja (0016 `churches.timezone`) — sermão não parte na meia-noite UTC; PDF do original no idioma do orador.
+- `e662046` teste grátis vencido não entra no ar (`tenant.acessoVencido`; token de operador e set-source → 402 `trial-expired`; admin da plataforma passa); aviso no Overview; `lib/trial-alerts.js` e-mail ao admin da plataforma 3 dias antes e no vencimento (0017 `trial_alert_until/level`). **0017 fechou falha de segurança:** admin da igreja gravava `status='active'`/campos Stripe pela REST.
+- `04f04e5` culto partido em dois (#48/#49): `ultimoTeardown` zerado ao abrir ponte e gravado antes do await.
+- `0a58dba` /testimonials: Pastor Chris Ogden + Winston EN/PT (mídia em `/mnt/volume/livetranslate/site/assets/testimonials/`). Winston: confirmar sobrenome/cargo com o Johnny.
+- Migrations 0015–0017 aplicadas (MCP Supabase) e testadas com rollback.
+
+**Servidor (ssh root@91.99.15.213 funciona):** gravador removido; v1 (`traducao`) e poc2 parados no PM2; nginx de `traducao.jcsolutionsus.com` ficou **só com `/rtc`** — **o produto usa `LIVEKIT_URL=wss://traducao.jcsolutionsus.com`** (docker `livekit-traducao`), NÃO remover esse domínio (backup `/root/traducao.nginx.bak-20261216`). real_ip da Cloudflare + log `/var/log/nginx/livetranslate.access.log` (backup `/root/livetranslate.nginx.bak-20261216`). Johnny planeja mudar o servidor para os EUA: levar LiveKit para domínio próprio nessa hora.
+
+**FALTA (pedido do Johnny, nesta ordem):**
+1. Item 8 — e-mails do Supabase em pt/es/en. Código `6fc6268` na `dev` (não deployado). Colar `db/auth-email-templates/{confirm-signup,reset-password,magic-link}.html` + `subject.txt` no painel (Authentication → Emails) via Chrome (`monaco...setValue` + setter nativo do input) e **Save**; testar com conta de teste; deployar.
+2. Item 9 — indicador "Silêncio no feed" no /broadcast.
+3. Item 10 — revisar /privacy e /terms (`site/src/i18n/legal.ts`) contra o produto real.
+4. Item 11 — code-split (página do ouvinte puxa bundle >500 KB).
+5. Item 4 — explicar ao Johnny: a trava de deploy só conhece horários da Redeem; propor checar "alguma igreja no ar" em vez de horário fixo.
+- Validar no culto de 20/12 (PDF em inglês, 1 ponte/idioma, telas do ouvinte, encerramento automático).
