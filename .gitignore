@@ -27,3 +27,6 @@ Thumbs.db
 # Gravações de campanha: perfil do Chrome de gravação (cookies) e dependências
 _videos/tools/profile/
 _videos/tools/node_modules/
+
+# REGRA do Johnny (16/12): nada que comeca com _ sobe para o git (videos, bugs, lixo de sessao)
+_*
