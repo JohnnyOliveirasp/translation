@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Loader2, Mic, MicOff, Radio, Settings2, Users } from 'lucide-react';
+import { ArrowLeft, Loader2, Mic, MicOff, Radio, Settings2, Users, VolumeX } from 'lucide-react';
 import { supabase, type Church } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth';
 import { useLang } from '../../i18n';
@@ -13,6 +13,8 @@ import { BroadcastEngine, CFG_PADRAO, type Cfg, type Janela, type Modo } from '.
  * na sala LiveKit DESTA igreja e liga o Worship Sense (auto-mute do louvor), a mesma
  * lógica calibrada da POC3. Sem senha: quem chega aqui já entrou no painel da igreja.
  */
+
+const SILENCIO_AVISO = 20;   // segundos sem som até avisar o operador
 
 export default function Broadcast({ slug }: { slug: string }) {
   const { t } = useLang();
@@ -33,6 +35,7 @@ export default function Broadcast({ slug }: { slug: string }) {
   const [cfg, setCfg] = useState<Cfg>({ ...CFG_PADRAO });
   const [ajustes, setAjustes] = useState(false);
   const [encerrando, setEncerrando] = useState(false);
+  const [silencio, setSilencio] = useState(0);   // segundos sem som chegando do microfone
   const engine = useRef<BroadcastEngine | null>(null);
 
   useEffect(() => { if (!loading && !user) navigate('/login'); }, [loading, user, navigate]);
@@ -65,6 +68,14 @@ export default function Broadcast({ slug }: { slug: string }) {
 
   useEffect(() => () => { engine.current?.encerrar(); }, []);
   useEffect(() => { engine.current?.setCfg(cfg); }, [cfg]);
+
+  // Silêncio no feed: relógio próprio (não depende do detector) — se o microfone parar de
+  // mandar áudio de vez, as janelas param de chegar e mesmo assim o aviso aparece.
+  useEffect(() => {
+    if (fase !== 'no-ar') { setSilencio(0); return; }
+    const id = window.setInterval(() => setSilencio(engine.current?.silencioSeg() ?? 0), 1000);
+    return () => window.clearInterval(id);
+  }, [fase]);
 
   async function iniciar() {
     if (!church) return;
@@ -144,6 +155,16 @@ export default function Broadcast({ slug }: { slug: string }) {
         </header>
 
         {erro && <p role="alert" className="mt-6 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{erro}</p>}
+
+        {noAr && silencio >= SILENCIO_AVISO && (
+          <div role="alert" className="mt-6 flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-red-800">
+            <VolumeX className="mt-0.5 h-5 w-5 shrink-0" />
+            <div>
+              <p className="font-medium">{t('bc.silence.title').replace('{s}', String(Math.floor(silencio)))}</p>
+              <p className="mt-1 text-sm text-red-700">{t('bc.silence.hint')}</p>
+            </div>
+          </div>
+        )}
 
         {!noAr ? (
           <section className="mt-8 space-y-4">

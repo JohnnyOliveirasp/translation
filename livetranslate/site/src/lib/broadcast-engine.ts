@@ -129,6 +129,7 @@ export class BroadcastEngine {
     await this.room.localParticipant.publishTrack(this.track, { name: 'mic-orador' });
 
     this.rodando = true;
+    this.ultimoSom = Date.now();   // conta o silêncio a partir de agora
     await this.aplicarMute(true, 'session start');   // começa mutado, como na POC3
 
     // 5) timers: status dos ouvintes e envio do log do detector
@@ -174,7 +175,19 @@ export class BroadcastEngine {
   }
   nivel = 0;
 
+  /**
+   * Silêncio no feed (HANDOFF §32, item 9): última vez que chegou som de verdade do microfone.
+   * Medido aqui, na janela do detector (~1/s), e não no medidor visual: o requestAnimationFrame
+   * para quando a aba fica em segundo plano. Limite bem baixo (~-54 dBFS) — só pega feed morto
+   * (cabo solto, canal da mesa fechado, placa errada), não pausa de pregação.
+   */
+  private ultimoSom = 0;
+  silencioSeg(): number { return this.ultimoSom ? (Date.now() - this.ultimoSom) / 1000 : 0; }
+
   private classificar(pcm: Float32Array) {
+    let pico = 0;
+    for (let i = 0; i < pcm.length; i++) { const v = Math.abs(pcm[i]); if (v > pico) pico = v; }
+    if (pico > 0.002) this.ultimoSom = Date.now();
     if (!this.classifier) return;
     let cats: { categoryName: string; score: number }[] = [];
     try {
