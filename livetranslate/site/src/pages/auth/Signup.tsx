@@ -54,7 +54,7 @@ export default function Signup() {
     setBusy(true);
     sessionStorage.setItem(PENDING_KEY, JSON.stringify({ name: churchName, slug: slugify(slug), lang: speakerLang, country }));
     const { data, error } = await supabase.auth.signUp({
-      email, password, options: { data: { full_name: fullName } },
+      email, password, options: { data: { full_name: fullName, lang } },   // lang: idioma do e-mail de código
     });
     setBusy(false);
     if (error) { setErr(error.message); return; }

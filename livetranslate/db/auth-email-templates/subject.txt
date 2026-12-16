@@ -1,0 +1,1 @@
+{{ if eq (print .Data.lang) "pt" }}Seu código do LiveTranslate: {{ .Token }}{{ else if eq (print .Data.lang) "es" }}Tu código de LiveTranslate: {{ .Token }}{{ else }}Your LiveTranslate code: {{ .Token }}{{ end }}

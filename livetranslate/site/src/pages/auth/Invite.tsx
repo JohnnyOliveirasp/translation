@@ -7,7 +7,7 @@ import { AuthShell, Title, Field, Button, ErrorMsg } from './ui';
 
 // /invite/:token — operador convidado cria a senha (ou, se já logado, aceita direto)
 export default function Invite({ token }: { token: string }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const { navigate } = useRouter();
   const { user, refresh } = useAuth();
   const [step, setStep] = useState<'form' | 'verify'>('form');
@@ -29,7 +29,7 @@ export default function Invite({ token }: { token: string }) {
     e.preventDefault(); setErr(null);
     if (password.length < 8) { setErr(t('a.err.weak')); return; }
     setBusy(true);
-    const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { full_name: fullName } } });
+    const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { full_name: fullName, lang } } });
     if (error) { setBusy(false); setErr(error.message); return; }
     if (data.session) { await accept(); setBusy(false); return; }
     setBusy(false); setStep('verify');

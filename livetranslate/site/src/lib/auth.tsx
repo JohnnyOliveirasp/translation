@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase, type Church, type Role } from './supabase';
+import { useLang } from '../i18n';
 
 export type Membership = { church_id: number; role: Role; churches: Church };
 
@@ -55,6 +56,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [loadProfile]);
 
   const signOut = useCallback(async () => { await supabase.auth.signOut(); }, []);
+
+  // Idioma da pessoa na conta (user_metadata.lang): os e-mails do Supabase (código de cadastro,
+  // recuperar senha) escolhem pt/es/en por ele — antes saíam só em inglês (HANDOFF §21.2).
+  const { lang } = useLang();
+  const metaLang = session?.user?.user_metadata?.lang;
+  useEffect(() => {
+    if (!session || metaLang === lang) return;
+    supabase.auth.updateUser({ data: { lang } }).catch(() => {});
+  }, [session, metaLang, lang]);
 
   const value = useMemo<Ctx>(() => ({
     loading, session, user: session?.user ?? null, memberships, isPlatformAdmin, refresh, signOut,
