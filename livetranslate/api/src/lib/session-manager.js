@@ -208,6 +208,10 @@ class SessionManager {
       bridge.diaDoCulto = () => this.diaDoCulto(church.id);
       e = { bridge, vazioDesde: null, startedAt: Date.now(), churchId: church.id, lang, pico: 0 };
       this.entries.set(k, e);
+      // ponte nova = o culto está vivo: zera a "última queda". Culto #48 (CR, 07/12): a anotação
+      // velha (23:41) continuou valendo depois que a ponte reabriu às 23:50; na queda seguinte
+      // (00:11) o fechamento "sem ponte há 30 min" disparou na hora e partiu o culto em #48/#49.
+      c.ultimoTeardown = 0;
       c.eventStartedAt ??= Date.now();
       this.abrirCultoSeNecessario(c);   // sem await: a ponte não espera o banco
       this.logCusto(c, `START ${lang}`);
@@ -335,10 +339,10 @@ class SessionManager {
     const minutos = ((Date.now() - e.startedAt) / 60000).toFixed(1);
     const c = this.churches.get(churchId) || { slug: String(churchId) };
     this.logCusto(c, `STOP ${lang} minutos=${minutos} motivo="${motivo}"`);
+    if (this.churches.has(churchId)) c.ultimoTeardown = Date.now();   // ANTES do await: a varredura de 5 s não pode ler o valor velho
     await e.bridge.stop();
     this.garantirEscriba(churchId);   // se a escriba caiu, outra ponte assume
     if (this.churches.has(churchId)) {
-      c.ultimoTeardown = Date.now();
       await this.registrarTrecho(c, e, minutos);   // minutos + pico + custo estimado deste trecho
     }
   }
