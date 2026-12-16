@@ -1,6 +1,7 @@
 # HANDOFF — LiveTranslate (para o próximo agente)
 
-> **ÚLTIMO ESTADO (22/09/2026, noite):** leia as seções **§22 a §29** — painel da plataforma, Stripe com 2 contas e preços novos, teto de horas + pacotes, deploy por GitHub Actions, /testimonials e Perfil do Google. Pendências que esperam terceiros estão em §23.2, §25 e §26. A memória `livetranslate-handoff` tem o resumo.
+> **ÚLTIMO ESTADO (16/12/2026, tarde): leia §32 e §33 primeiro.** Antes disso:
+> **ESTADO DE 22/09/2026, noite:** leia as seções **§22 a §29** — painel da plataforma, Stripe com 2 contas e preços novos, teto de horas + pacotes, deploy por GitHub Actions, /testimonials e Perfil do Google. Pendências que esperam terceiros estão em §23.2, §25 e §26. A memória `livetranslate-handoff` tem o resumo.
 
 *Escrito em 27/08/2026. Leia isto antes de qualquer coisa. Complementa `PLANEJAMENTO-produto.md` (decisões) e a memória do projeto.*
 
@@ -344,7 +345,7 @@ Pedido do Johnny ("vamos criar um action"). Repo `JohnnyOliveirasp/translation`,
 - Detalhes completos (pesquisa de plataformas, custos, riscos) na memória do agente `fase-ao-vivo-em-casa`.
 
 
-## 32. REVISÃO GERAL + CORREÇÕES (16/12/2026) — PRÓXIMO AGENTE COMECE AQUI
+## 32. REVISÃO GERAL + CORREÇÕES (16/12/2026)
 
 **No ar (main, deploy verificado):**
 - `91ad6b4` pós-culto de novembro: trava 1 ponte por igreja+idioma (`request` com promessa em andamento; `start()` aborta se parado no meio); End broadcast 1 clique (botão + engine idempotente + `stopAll` serializado); tradução só com PC do broadcast no ar (`c.noAr`, 409 `not-live`; ouvinte mostra "ainda não começou"/"terminou" em 17 idiomas e reconecta sozinho); **escriba do sermão** escolhida DEPOIS do `start()` (antes: ponte nova com `running=false` → culto de 1 idioma nunca gravava o original — 01/11, 08/11, 22/11 perdidos); encerramento automático 15 min sem sinal do PC (lote do detector); migration 0015 `church_audit` (quem liga/desliga Reunião privada) + "Última mudança" em Configurações.
@@ -363,3 +364,34 @@ Pedido do Johnny ("vamos criar um action"). Repo `JohnnyOliveirasp/translation`,
 4. Item 11 — `bc07618`: React.lazy em tudo menos /{slug}. Pacote principal 768 KB → 387 KB (gzip 231 → 115). Testado no preview: ouvinte, landing, login, recover, privacy, admin→login.
 5. Item 4 — explicado ao Johnny. Proposta (não feita): a trava de deploy perguntar à API "tem igreja no ar?" (rota protegida com segredo, olhando as pontes abertas) em vez de horário fixo da Redeem.
 - Validar no culto de 20/12 (PDF em inglês, 1 ponte/idioma, telas do ouvinte, encerramento automático).
+
+## 33. PLANO B (OPENAI) + PESQUISA DE PREÇOS + LANDING HONESTA (16/12/2026, tarde) — PRÓXIMO AGENTE COMECE AQUI
+
+**Estado das branches:** `main` = `89f82ba` (tudo da §32 no ar, deploy do site verificado). `dev` está à frente com `8adead9` (plano B, mexe na API) e `fd546fb` (landing). **Não fazer merge da dev inteira antes do culto de 20/12** — o plano B toca `translation-bridge.js` (taxa de entrada vira `this.inRate`) e reinicia a API. Para subir só a landing: cherry-pick do `fd546fb` na main (o classificador de permissões barrou uma vez; pedir OK ao Johnny).
+
+### 33.1 Plano B do tradutor — OpenAI `gpt-realtime-translate` (decisão do Johnny: opção B; C = STT+tradução+TTS fica para depois)
+- Modelo dedicado a tradução ao vivo (lançado 05/2026): `wss://api.openai.com/v1/realtime/translations?model=gpt-realtime-translate`, header `Authorization: Bearer`. Eventos: `session.update` (`audio.output.language`, `audio.input.transcription.model: gpt-realtime-whisper`), `session.input_audio_buffer.append`, `session.output_audio.delta`, `session.output_transcript.delta`, `session.input_transcript.delta`, `session.close`/`session.closed`, `error`. PCM16 mono **24 kHz** entrada e saída. US$0,034/min. **Sem prompt, sem glossário, sem escolha de voz** (imita o tom do orador). **Só 13 idiomas de saída:** en es pt fr ja ru zh de ko hi id vi it — **árabe (Redeem) e holandês (YAH) ficam sem plano B**. Sessão expira em **60 min** (`expires_at`).
+- Código (`8adead9`): `api/src/lib/openai-translate.js` = adaptador com a MESMA interface da sessão Gemini (`sendRealtimeInput`, `close`, mensagens `serverContent.*`), então louvor/escriba/legenda/PDF não mudam. Junta os pedacinhos de texto em frases (pontuação, pausa 2 s ou 160 caracteres) — senão a legenda e o PDF partiam palavras. Simula `goAway` aos 55 min (`OPENAI_GOAWAY_MINUTES`) → usa o make-before-break existente. `translation-bridge.js` escolhe por `TRANSLATOR=openai` (padrão continua Gemini). Usa o WebSocket nativo do Node (≥22) — **zero pacote novo**. `sermon-pdf.js`: tira espaço antes de pontuação (menos no francês).
+- Testado: offline 90 s en→pt/es (qualidade ótima, 1ª voz 0,6 s; `Downloads/teste-openai-pt.wav`) e o adaptador isolado. **NÃO testado ao vivo** nem a troca dos 55 min.
+- Chave: `OPENAI_API_KEY` do `.env` do projeto ResumePro (o Johnny indicou; no servidor também existe). Nunca mostrar o valor.
+- **Teste local montado** (Johnny vai testar com culto do YouTube no microfone + celular):
+  - `api/node_modules` = junction para `scratchpad/api-deps/node_modules` (npm ci `--ignore-scripts` do lockfile do v1 = mesmas versões do servidor; protocolo cumprido, Johnny aprovou). Se o scratchpad sumir, refazer: copiar `OLD/v1-live-translate/package{,-lock}.json` para uma pasta e `npm ci --ignore-scripts`.
+  - `api/.env.local` local (gitignored): LiveKit/Gemini/VOICE_NAME do v1, Supabase URL+anon do site, OpenAI do ResumePro, `TRANSLATOR=openai`. **Sem service role de propósito** → nada é gravado no banco (sem culto, PDF, e-mail, uso).
+  - `site/vite.config.ts`: proxy `/api` → `127.0.0.1:4020` só no `vite dev`. Rodar: `cd api && npm run dev` + `cd site && npx vite --host 0.0.0.0`. QR do endereço da rede: `Downloads/QR-teste-local-yah.png` (`http://192.168.86.34:5180/yah-church-teste`).
+  - Igreja de teste: **Yah Church Teste** (id 4, orador pt-BR, admin = conta "jmo.…@gmail"). **Trava:** teste grátis venceu 23/10 → set-source devolve 402; o Johnny estende no /platform ou autoriza SQL. Holandês não funciona na OpenAI; adicionar en/es. NordVPN ligado no PC pode bloquear o celular.
+- Próximos passos depois do teste: troca automática Google→OpenAI por idioma (sessão Gemini não abre / sem áudio de saída com o orador falando), botão no /platform para forçar, aviso ao operador; manter Gemini no árabe/holandês.
+
+### 33.2 Pesquisa de concorrentes e preços → `docs/pesquisa-concorrentes-e-precos-2026-12-16.md`
+- 37 ferramentas no nicho. **Margem em real quebrou** com dólar ~R$5,70 (Growth R$499 no teto = −13%). Escada PROPOSTA (não aplicada): Lite US$29,90/R$149 (4 h) · Starter US$69,90/R$249 (EUA 12 h, BR 8 h) · Growth US$119/R$499 (EUA 30 h, BR 20 h) · Ministério US$249/R$1.190 (60/45 h) · Evento US$299/R$1.490 por dia · pacote US$49/R$279 · anual = 10 meses. **Johnny decide**; aplicar = `platform_settings.plan_prices/plan_hours/hour_pack` + `api/scripts/stripe-setup.mjs` (§23.2) + Pricing.tsx.
+- Top 5 features que faltam: legenda para telão/OBS/ProPresenter; glossário da igreja; resumo + perguntas de célula no PDF; canal de intérprete humano; MP3 traduzido do sermão.
+
+### 33.3 Landing honesta (`fd546fb`, só na dev)
+Saiu "Unlimited Sundays / Domingos ilimitados", "sem cobrança por hora" e "uso justo até 30 h"; entrou "12 / 30 horas de tradução por mês" e a definição de hora de tradução (+ pacote de 10 h). FAQ a2 não promete mais glossário nem "insere o versículo do texto bíblico" — o PDF só **destaca** as referências (`sermon-pdf.js` `REF_VERSICULO`). Conferido no banco: plan_hours 12/30.
+
+### 33.4 Pendências do Johnny
+1. Testar o plano B localmente (destravar a Yah Church Teste).
+2. OK para subir a landing (cherry-pick `fd546fb`).
+3. Decidir a escada de preços.
+4. Ainda da §32: nome jurídico/foro/e-mail de contato nos termos; Winston (sobrenome/cargo); trava de deploy por "igreja no ar".
+5. Culto 20/12: validar e-mail em pt, aviso de silêncio no microfone, PDF em inglês, tela "ainda não começou".
+
