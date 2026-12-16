@@ -11,9 +11,9 @@ export default function Pricing() {
   const br = lang === 'pt';
   const plans: Plan[] = [
     { name: t('pr.starter'), price: br ? 'R$ 249' : '$69.90', per: t('pr.mo'), cta: t('pr.cta'), href: '/signup?plan=starter',
-      items: [t('pr.l2'), t('pr.f.listeners'), t('pr.f.sundays'), t('pr.f.ws'), t('pr.f.pdf'), t('pr.f.support')] },
+      items: [t('pr.l2'), t('pr.f.listeners'), t('pr.h12'), t('pr.f.ws'), t('pr.f.pdf'), t('pr.f.support')] },
     { name: t('pr.growth'), price: br ? 'R$ 499' : '$119', per: t('pr.mo'), tag: t('pr.tag'), featured: true, cta: t('pr.cta'), href: '/signup?plan=growth',
-      items: [t('pr.l5'), t('pr.f.listeners'), t('pr.f.sundays'), t('pr.f.ws'), t('pr.f.pdf'), t('pr.f.priority')] },
+      items: [t('pr.l5'), t('pr.f.listeners'), t('pr.h30'), t('pr.f.ws'), t('pr.f.pdf'), t('pr.f.priority')] },
     { name: t('pr.cong'), price: t('pr.talk'), cta: t('pr.cta3'), href: 'mailto:contact@jcsolutionsus.com',
       items: [t('pr.l6'), t('pr.f.campus'), t('pr.f.brand'), t('pr.f.listeners')] },
   ];
