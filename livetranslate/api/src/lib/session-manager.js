@@ -8,7 +8,7 @@ import { TranslationBridge, logSessao } from './translation-bridge.js';
 import { agendarEnvioSermao, cancelarEnvio } from './sermon-mail.js';
 import { CATALOGO, ORADOR } from './languages.js';
 import { appendFileSync, mkdirSync } from 'node:fs';
-import { gerarSermao } from './sermon-pdf.js';
+import { gerarSermao, anexarResumos } from './sermon-pdf.js';
 import { churchLogo, churchPublic } from './tenant.js';
 import { churchIdBySlug, abrirCulto, fecharCulto, somarIdioma, tarifaPorMinuto, dbAdminConfigurado, fusoDaIgreja, diaNoFuso, glossarioDaIgreja } from './db-admin.js';
 import { instrucaoDoGlossario } from './glossary.js';
@@ -426,6 +426,12 @@ class SessionManager {
       const logo = await churchLogo(c?.slug).catch(() => null);
       const feitos = await gerarSermao(c?.slug ?? String(churchId), nomeIgreja ?? c?.slug ?? '', dia, logo, c?.sourceLang);
       for (const f of feitos) this.logCusto(c ?? { slug: churchId }, `PDF ${f.lang} paginas=${f.paginas} palavras=${f.palavras} motor=${f.motor}${f.erro ? ` erro="${f.erro}"` : ''} -> ${f.arquivo}`);
+      // Fase 2: resumo + perguntas para a célula — refaz os PDFs em segundo plano (o e-mail espera)
+      if (feitos.length) {
+        const quem = c ?? { slug: churchId };
+        anexarResumos(c?.slug ?? String(churchId), nomeIgreja ?? c?.slug ?? '', dia, logo, c?.sourceLang, msg => this.logCusto(quem, msg))
+          .then(refeitos => { for (const f of refeitos) if (f.resumo) this.logCusto(quem, `PDF ${f.lang} COM RESUMO paginas=${f.paginas} motor=${f.motor} -> ${f.arquivo}`); });
+      }
       return feitos;
     } catch (e) {
       this.logCusto(c ?? { slug: churchId }, `PDF FALHOU: ${e?.message ?? e}`);
