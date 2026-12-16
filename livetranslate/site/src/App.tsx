@@ -1,17 +1,23 @@
+import { lazy, Suspense } from 'react';
 import BackgroundVideo from './components/BackgroundVideo';
 import BackgroundStill from './components/BackgroundStill';
-import Landing from './pages/Landing';
-import Signup from './pages/auth/Signup';
-import Login from './pages/auth/Login';
-import Recover from './pages/auth/Recover';
-import Invite from './pages/auth/Invite';
-import Admin from './pages/admin/Admin';
-import Platform from './pages/admin/Platform';
-import Testimonials from './pages/Testimonials';
 import Listen from './pages/Listen';
-import Broadcast from './pages/admin/Broadcast';
 import { useRouter, matchPath } from './router';
-import { Privacy, Terms } from './pages/Legal';
+
+// Só a página do ouvinte (/{slug}, aberta pelo QR no celular) vai no pacote principal.
+// O resto carrega sob demanda — antes o celular baixava admin, cobrança, plataforma e
+// a landing inteira (~770 KB) só para ouvir a tradução (HANDOFF §32, item 11).
+const Landing = lazy(() => import('./pages/Landing'));
+const Signup = lazy(() => import('./pages/auth/Signup'));
+const Login = lazy(() => import('./pages/auth/Login'));
+const Recover = lazy(() => import('./pages/auth/Recover'));
+const Invite = lazy(() => import('./pages/auth/Invite'));
+const Admin = lazy(() => import('./pages/admin/Admin'));
+const Platform = lazy(() => import('./pages/admin/Platform'));
+const Testimonials = lazy(() => import('./pages/Testimonials'));
+const Broadcast = lazy(() => import('./pages/admin/Broadcast'));
+const Privacy = lazy(() => import('./pages/Legal').then(m => ({ default: m.Privacy })));
+const Terms = lazy(() => import('./pages/Legal').then(m => ({ default: m.Terms })));
 
 /** Caminhos do produto — tudo que sobrar de 1 segmento é slug de igreja (/{slug}). */
 const RESERVED = new Set(['signup', 'login', 'recover', 'admin', 'platform', 'invite', 'broadcast', 'assets', 'terms', 'privacy', 'testimonials']);
@@ -47,7 +53,7 @@ export default function App() {
       {slug && <BackgroundVideo src="/assets/app-bg.mp4" poster="/assets/app-bg.jpg"
         srcPortrait="/assets/app-bg-portrait.mp4" posterPortrait="/assets/app-bg-portrait.jpg" dim={0.62} />}
       {!isApp && !slug && <BackgroundVideo />}
-      {page}
+      <Suspense fallback={null}>{page}</Suspense>
     </div>
   );
 }
