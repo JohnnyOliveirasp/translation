@@ -116,7 +116,8 @@ const SEM_ESPACO = new Set(['zh-Hans', 'ja']);   // escrita sem espaço entre pa
 const CJK = '　-鿿가-힯＀-￯';
 
 export function paragrafos(linhas, lang = 'en') {
-  let texto = linhas.join('').replace(/\s+/g, ' ').trim();
+  // espaço antes de pontuação: o tradutor às vezes manda o ponto final num trecho separado
+  let texto = linhas.join('').replace(/\s+/g, ' ').replace(lang === 'fr' ? / ([.,…])/g : / ([.,!?;:…])/g, '$1').trim();   // francês usa espaço antes de ! ? ; :
   // lerLog cola cada fragmento com um espaço; em chinês/japonês isso abria buracos no texto
   if (SEM_ESPACO.has(lang)) texto = texto.replace(new RegExp(`(?<=[${CJK}]) (?=[${CJK}])`, 'g'), '');
   // parágrafo por número de caracteres: um ideograma carrega o que ~2,5 letras carregam

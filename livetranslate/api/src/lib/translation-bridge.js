@@ -10,6 +10,7 @@ import {
 import { GoogleGenAI } from '@google/genai';
 import { AccessToken } from 'livekit-server-sdk';
 import { appendFileSync } from 'node:fs';
+import { abrirSessaoOpenAI, OPENAI_RATE } from './openai-translate.js';
 
 // Forense persistente em logs/sessao.log — o console do PM2 é apagado todo dia às
 // 04:00 por um cron de limpeza de disco (pm2 flush); no culto de 16/08 isso deixou
@@ -39,7 +40,11 @@ export function logSessao(tag, line) {
 }
 
 const MODEL = 'gemini-3.5-live-translate-preview';
-const IN_RATE = 16000;
+// PLANO B (16/12): TRANSLATOR=openai troca o tradutor para o gpt-realtime-translate da OpenAI
+// (lib/openai-translate.js). O adaptador fala a mesma "língua" de mensagens do Gemini, então
+// o resto da ponte (goAway/make-before-break, louvor, escriba, legenda) não muda.
+const usarOpenAI = () => process.env.TRANSLATOR === 'openai';
+const IN_RATE_GEMINI = 16000;
 const OUT_RATE = 24000;
 const CHUNK_MS = 100;              // frames de áudio do LiveKit
 // MULTI-TENANT: a sala e a identidade do orador vêm da igreja (antes eram
@@ -47,6 +52,7 @@ const CHUNK_MS = 100;              // frames de áudio do LiveKit
 export class TranslationBridge {
   constructor(lang, { room, speakerIdentity, tag } = {}) {
     this.lang = lang;
+    this.inRate = usarOpenAI() ? OPENAI_RATE : IN_RATE_GEMINI;   // OpenAI só aceita 24 kHz
     this.roomName = room;
     this.speakerIdentity = speakerIdentity;
     this.tag = tag || room;
@@ -163,6 +169,16 @@ export class TranslationBridge {
 
   // abre UMA sessão Gemini (usada pela ativa, pela pré-aberta do goAway e pelo fallback)
   async abrirSessao() {
+    if (usarOpenAI()) {
+      let sess = null;
+      sess = await abrirSessaoOpenAI({
+        lang: this.lang,
+        log: (...a) => this.log(...a),
+        onmessage: (msg) => this.onGeminiMessage(msg, sess),
+        onclose: () => { if (this.running && sess === this.session && !this.reconnecting) this.reconnectGemini('conexão OpenAI fechada'); },
+      });
+      return sess;
+    }
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     const config = {
       responseModalities: ['AUDIO'],
@@ -202,7 +218,7 @@ export class TranslationBridge {
     // o log reflete o modo REALMENTE usado (antes dizia "com handle" só porque o
     // handle existia — mesmo com NO_RESUME=1 enviando sessão limpa)
     const modo = this.usarHandle() ? '(retomada com handle)' : '(nova/limpa)';
-    this.log('sessão Gemini aberta', modo);
+    this.log(usarOpenAI() ? 'sessão OpenAI aberta' : 'sessão Gemini aberta', modo);
     logSessao(`${this.tag}:${this.lang}`, `sessão aberta ${modo}`);
   }
 
@@ -243,7 +259,7 @@ export class TranslationBridge {
     for (const b64 of frames) {
       if (this.sessaoNova !== nova || !this.running) return;   // chaveou/parou no meio: desiste
       try {
-        await nova.sendRealtimeInput({ audio: { data: b64, mimeType: `audio/pcm;rate=${IN_RATE}` } });
+        await nova.sendRealtimeInput({ audio: { data: b64, mimeType: `audio/pcm;rate=${this.inRate}` } });
       } catch { break; }
       await new Promise(r => setTimeout(r, CHUNK_MS / 2));     // 2× tempo real, como no reenvio
     }
@@ -343,7 +359,7 @@ export class TranslationBridge {
             for (const b64 of pend) {
               if (!this.running || this.reconnecting) break;
               this.sendChain = this.sendChain.then(() =>
-                this.session?.sendRealtimeInput({ audio: { data: b64, mimeType: `audio/pcm;rate=${IN_RATE}` } })
+                this.session?.sendRealtimeInput({ audio: { data: b64, mimeType: `audio/pcm;rate=${this.inRate}` } })
               ).catch(() => {});
               await new Promise(r => setTimeout(r, CHUNK_MS / 2)); // 100ms de áudio a cada 50ms
             }
@@ -364,7 +380,7 @@ export class TranslationBridge {
 
   // áudio do orador → Gemini (fila serial; frames de 100 ms já saem do AudioStream)
   pipeSpeakerAudio(track) {
-    const stream = new AudioStream(track, { sampleRate: IN_RATE, numChannels: 1 });
+    const stream = new AudioStream(track, { sampleRate: this.inRate, numChannels: 1 });
     (async () => {
       for await (const frame of stream) {
         if (!this.running) break;
@@ -410,7 +426,7 @@ export class TranslationBridge {
         }
 
         this.sendChain = this.sendChain.then(() =>
-          this.session?.sendRealtimeInput({ audio: { data: b64, mimeType: `audio/pcm;rate=${IN_RATE}` } })
+          this.session?.sendRealtimeInput({ audio: { data: b64, mimeType: `audio/pcm;rate=${this.inRate}` } })
         ).catch(e => this.log('erro no envio:', e?.message ?? e));
       }
       this.log('stream do organizador terminou');
