@@ -356,10 +356,10 @@ Pedido do Johnny ("vamos criar um action"). Repo `JohnnyOliveirasp/translation`,
 
 **Servidor (ssh root@91.99.15.213 funciona):** gravador removido; v1 (`traducao`) e poc2 parados no PM2; nginx de `traducao.jcsolutionsus.com` ficou **só com `/rtc`** — **o produto usa `LIVEKIT_URL=wss://traducao.jcsolutionsus.com`** (docker `livekit-traducao`), NÃO remover esse domínio (backup `/root/traducao.nginx.bak-20261216`). real_ip da Cloudflare + log `/var/log/nginx/livetranslate.access.log` (backup `/root/livetranslate.nginx.bak-20261216`). Johnny planeja mudar o servidor para os EUA: levar LiveKit para domínio próprio nessa hora.
 
-**FALTA (pedido do Johnny, nesta ordem):**
-1. Item 8 — e-mails do Supabase em pt/es/en. Código `6fc6268` na `dev` (não deployado). Colar `db/auth-email-templates/{confirm-signup,reset-password,magic-link}.html` + `subject.txt` no painel (Authentication → Emails) via Chrome (`monaco...setValue` + setter nativo do input) e **Save**; testar com conta de teste; deployar.
-2. Item 9 — indicador "Silêncio no feed" no /broadcast.
-3. Item 10 — revisar /privacy e /terms (`site/src/i18n/legal.ts`) contra o produto real.
-4. Item 11 — code-split (página do ouvinte puxa bundle >500 KB).
-5. Item 4 — explicar ao Johnny: a trava de deploy só conhece horários da Redeem; propor checar "alguma igreja no ar" em vez de horário fixo.
+**Feito na 2ª parte de 16/12 (tudo na `dev`, NADA na main — aguarda OK do Johnny para o merge):**
+1. Item 8 — templates **SALVOS no painel do Supabase** (Confirm sign up, Reset password, Magic link or OTP; slug da URL `magic-link-or-otp`), conferidos recarregando a página. Sem `lang` na conta → cai no inglês (igual a antes), então está seguro mesmo antes do deploy. Falta: deploy do site (`6fc6268`) e um teste real (recuperar senha de conta de teste com o site em pt).
+2. Item 9 — `18e8881`: aviso vermelho "Nenhum som do microfone há N s" no /broadcast após 20 s com pico < 0,002 (~-54 dBFS) no áudio CRU. Medido em `classificar()` (ScriptProcessor, roda com aba em 2º plano) e relógio próprio de 1 s na tela (aparece mesmo se o áudio parar de chegar). NÃO testado ao vivo (exige transmissão real) — testar num ensaio antes do culto.
+3. Item 10 — `0ee5961`: /privacy e /terms revisados (3 idiomas, data 16/12): Hetzner, Cloudflare, Google Gemini; IP nos registros; ouvinte sem conta; modo privado não grava; direitos LGPD/GDPR; transferência internacional; teste grátis e o que acontece quando vence; teto de horas-idioma, pacotes avulsos com validade, cancelamento no fim do período pago; igreja avisa os presentes. **Johnny decide:** nome jurídico da empresa e foro (não constam), e-mail de contato (hoje o pessoal da JC Solutions).
+4. Item 11 — `bc07618`: React.lazy em tudo menos /{slug}. Pacote principal 768 KB → 387 KB (gzip 231 → 115). Testado no preview: ouvinte, landing, login, recover, privacy, admin→login.
+5. Item 4 — explicado ao Johnny. Proposta (não feita): a trava de deploy perguntar à API "tem igreja no ar?" (rota protegida com segredo, olhando as pontes abertas) em vez de horário fixo da Redeem.
 - Validar no culto de 20/12 (PDF em inglês, 1 ponte/idioma, telas do ouvinte, encerramento automático).
