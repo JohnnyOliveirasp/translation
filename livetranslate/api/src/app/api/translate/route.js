@@ -4,7 +4,7 @@
 
 import { manager } from '@/lib/session-manager';
 import { logSessao } from '@/lib/translation-bridge';
-import { churchPublic, requireMember } from '@/lib/tenant';
+import { churchPublic, requireMember, acessoVencido, RESPOSTA_VENCIDO } from '@/lib/tenant';
 import { agendarEnvioSermao, cancelarEnvio } from '@/lib/sermon-mail';
 
 const json = (data, status = 200) => Response.json(data, { status });
@@ -51,6 +51,7 @@ export async function POST(req) {
     const church = { ...auth.church, id: `slug:${auth.church.slug}` };
 
     if (action === 'set-source') {
+      if (acessoVencido(auth)) return json(RESPOSTA_VENCIDO, 402);   // teste vencido: não entra no ar
       // set-source só sai da tela do operador ao ENTRAR NO AR: se havia sermão agendado,
       // o culto não tinha acabado (encerrou sem querer) — o próximo End broadcast reagenda.
       cancelarEnvio(church.slug, 'operador voltou ao ar');

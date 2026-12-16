@@ -80,7 +80,10 @@ export class BroadcastEngine {
       headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
       body: JSON.stringify({ slug: this.slug, action, ...extra }),
     });
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({}));
+      throw Object.assign(new Error(d.error || `HTTP ${r.status}`), { code: d.code });
+    }
     return r.json();
   }
 

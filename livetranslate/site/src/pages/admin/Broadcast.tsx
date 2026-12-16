@@ -82,7 +82,7 @@ export default function Broadcast({ slug }: { slug: string }) {
       await eng.iniciar(mic, source);
       setFase('no-ar');
     } catch (e) {
-      setErro(e instanceof Error ? e.message : String(e));
+      setErro((e as { code?: string })?.code === 'trial-expired' ? t('bc.trialExpired') : e instanceof Error ? e.message : String(e));
       setFase('pronto');
       await eng.encerrar().catch(() => {});
       engine.current = null;

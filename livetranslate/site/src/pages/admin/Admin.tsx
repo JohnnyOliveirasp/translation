@@ -168,8 +168,14 @@ function Overview({ church }: { church: Church }) {
   const link = `${SITE}/${church.slug}`;
   const copy = () => navigator.clipboard.writeText(link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); });
   const fmt = (d: string | null) => d ? new Date(d).toLocaleDateString(lang === 'pt' ? 'pt-BR' : lang) : '—';
+  const testeVencido = church.status === 'trial' && !!church.trial_ends_at && new Date(church.trial_ends_at).getTime() <= Date.now();
   return (
     <div className="grid gap-6 md:grid-cols-2">
+      {testeVencido && (
+        <p role="alert" className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-900 md:col-span-2">
+          {t('ad.trialOver').replace('{date}', fmt(church.trial_ends_at))}
+        </p>
+      )}
       <div className="rounded-2xl border border-black/[0.08] bg-white p-6">
         <p className="text-xs font-medium text-muted">{t('ad.listenerLink')}</p>
         <div className="mt-2 flex items-center gap-2">

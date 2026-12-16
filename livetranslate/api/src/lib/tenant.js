@@ -54,7 +54,7 @@ export async function requireMember(req, slug) {
 
   // Consulta COM O TOKEN DO USUÁRIO: a RLS só devolve as igrejas dele.
   const q = new URL(`${SUPA_URL}/rest/v1/memberships`);
-  q.searchParams.set('select', 'role,churches(id,slug,name,livekit_room,speaker_lang,status,private_mode)');
+  q.searchParams.set('select', 'role,churches(id,slug,name,livekit_room,speaker_lang,status,private_mode,trial_ends_at)');
   const m = await fetch(q, { headers: { apikey: ANON, Authorization: `Bearer ${token}` } });
   if (!m.ok) return { error: 'membership lookup failed', status: 403 };
   const rows = await m.json();
@@ -66,10 +66,10 @@ export async function requireMember(req, slug) {
     const pa = await fetch(`${SUPA_URL}/rest/v1/platform_admins?select=user_id&limit=1`, { headers: { apikey: ANON, Authorization: `Bearer ${token}` } });
     const ehPlataforma = pa.ok && (await pa.json()).length > 0;
     if (ehPlataforma) {
-      const c = await fetch(`${SUPA_URL}/rest/v1/churches?select=id,slug,name,livekit_room,speaker_lang,status,private_mode&slug=eq.${encodeURIComponent(String(slug || '').toLowerCase())}&limit=1`,
+      const c = await fetch(`${SUPA_URL}/rest/v1/churches?select=id,slug,name,livekit_room,speaker_lang,status,private_mode,trial_ends_at&slug=eq.${encodeURIComponent(String(slug || '').toLowerCase())}&limit=1`,
         { headers: { apikey: ANON, Authorization: `Bearer ${token}` } });
       const igreja = c.ok ? (await c.json())[0] : null;
-      if (igreja) hit = { role: 'admin', churches: igreja };
+      if (igreja) hit = { role: 'admin', churches: igreja, viaPlataforma: true };
     }
   }
   if (!hit) return { error: 'not a member of this church', status: 403 };
@@ -85,9 +85,21 @@ export async function requireMember(req, slug) {
       room: hit.churches.livekit_room,
       speakerLang: hit.churches.speaker_lang,
       privateMode: !!hit.churches.private_mode,
+      status: hit.churches.status,
+      trialEndsAt: hit.churches.trial_ends_at ?? null,
     },
+    viaPlataforma: !!hit.viaPlataforma,
   };
 }
+
+/** Teste grátis vencido (16/12): a igreja não ENTRA NO AR — painel, assinatura e PDFs seguem abertos.
+ *  O admin da plataforma passa (abre qualquer igreja para testar/ajudar). */
+export function acessoVencido(auth) {
+  if (auth?.viaPlataforma) return false;
+  const c = auth?.church;
+  return c?.status === 'trial' && !!c.trialEndsAt && Date.parse(c.trialEndsAt) <= Date.now();
+}
+export const RESPOSTA_VENCIDO = { error: 'the free trial has ended — subscribe to keep broadcasting', code: 'trial-expired' };
 
 /** Links antigos da igreja (0013): os PDFs de antes da troca ficam em sermons/{slug-antigo}. */
 export async function slugAliases(req, churchId) {

@@ -4,7 +4,7 @@
 // Ouvinte: anônimo, só precisa do slug; entra sem poder publicar.
 
 import { AccessToken } from 'livekit-server-sdk';
-import { churchPublic, requireMember } from '@/lib/tenant';
+import { churchPublic, requireMember, acessoVencido, RESPOSTA_VENCIDO } from '@/lib/tenant';
 
 const json = (data, status = 200) => Response.json(data, { status });
 
@@ -18,6 +18,7 @@ export async function POST(req) {
     if (role === 'operador') {
       const auth = await requireMember(req, slug);
       if (auth.error) return json({ error: auth.error }, auth.status);
+      if (acessoVencido(auth)) return json(RESPOSTA_VENCIDO, 402);
       room = auth.church.room;
       identity = `organizador-${auth.church.slug}`;   // um por igreja (v1 usava 'organizador' global)
       canPublish = true;

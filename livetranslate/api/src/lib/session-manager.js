@@ -12,6 +12,7 @@ import { gerarSermao } from './sermon-pdf.js';
 import { churchLogo, churchPublic } from './tenant.js';
 import { churchIdBySlug, abrirCulto, fecharCulto, somarIdioma, tarifaPorMinuto, dbAdminConfigurado, fusoDaIgreja, diaNoFuso } from './db-admin.js';
 import { podeAbrirIdioma, aposTrecho } from './usage.js';
+import { ligarAvisosDeTeste } from './trial-alerts.js';
 
 // Culto sem nenhuma ponte por este tempo = acabou sem "End broadcast" → fecha sozinho no banco.
 const CULTO_ABANDONADO_MS = 30 * 60 * 1000;
@@ -32,6 +33,7 @@ class SessionManager {
     this.encerrando = new Map(); // churchId → promessa do stop-all em andamento   // `${churchId}:${lang}` → promessa do request em andamento (uma ponte só)
     try { mkdirSync('logs', { recursive: true }); } catch {}
     setInterval(() => this.varrer(), 5000).unref?.();
+    ligarAvisosDeTeste();   // e-mail ao admin da plataforma: teste grátis vencendo / vencido
   }
 
   key(churchId, lang) { return `${churchId}:${lang}`; }
