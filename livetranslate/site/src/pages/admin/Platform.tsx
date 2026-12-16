@@ -358,9 +358,9 @@ function Churches({ churches, services, grants, packs, settings, reload }: Data)
                       <td className="px-4 py-3">{f.country(c.country)} <span className="text-[11px] uppercase text-muted">{c.billing_currency}</span></td>
                       <td className="px-4 py-3 capitalize">{c.plan}</td>
                       <td className="px-4 py-3"><StatusPill status={c.status} label={t('pf.status.' + c.status)} /></td>
-                      <td className="px-4 py-3">{f.date(c.trial_ends_at)}{days !== null && c.status !== 'active' && (
+                      <td className="px-4 py-3">{c.no_expiry ? <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700">{t('ne.col')}</span> : <>{f.date(c.trial_ends_at)}{days !== null && c.status !== 'active' && (
                         <p className={`text-[11px] ${days <= 7 ? 'text-red-600' : 'text-muted'}`}>{days > 0 ? t('pf.daysLeft').replace('{n}', String(days)) : t('pf.expired')}</p>
-                      )}</td>
+                      )}</>}</td>
                       <td className="px-4 py-3">{last ? f.date(last) : t('pf.never')}</td>
                       <td className="px-4 py-3">
                         <span className={over ? 'font-medium text-red-600' : hoursUsed >= (cap ?? Infinity) * 0.8 ? 'text-amber-700' : ''}>{hoursUsed.toFixed(1)} h</span>
@@ -429,6 +429,14 @@ function ChurchDetail({ church, grants, packs, reload }: { church: ChurchRow; gr
     await reload();
   }
 
+  // 0019: "não expira" — a igreja entra no ar mesmo com o teste vencido
+  async function toggleNoExpiry() {
+    setErr(null);
+    const { error } = await supabase.from('churches').update({ no_expiry: !church.no_expiry }).eq('id', church.id);
+    if (error) { setErr(t('ne.err') + ' ' + error.message); return; }
+    await reload();
+  }
+
   async function toggleBlock(code: string, blocked: boolean) {
     setErr(null);
     const { error } = await supabase.from('church_languages').update({ blocked_by_platform: !blocked }).eq('church_id', church.id).eq('lang_code', code);
@@ -481,6 +489,11 @@ function ChurchDetail({ church, grants, packs, reload }: { church: ChurchRow; gr
           </form>
         </div>
         <p className="mt-1 text-[11px] text-muted">{t('pf.langLimitHint').replace('{n}', String(planLimit))}</p>
+        <button onClick={toggleNoExpiry} data-testid="ne-toggle" aria-pressed={!!church.no_expiry}
+          className={`mt-4 inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs transition-colors ${church.no_expiry ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-black/10 bg-white text-muted hover:border-ink'}`}>
+          <span className={`h-2 w-2 rounded-full ${church.no_expiry ? 'bg-white' : 'bg-black/20'}`} />
+          {church.no_expiry ? t('ne.on') : t('ne.off')}
+        </button>
 
         <p className="mt-5 text-xs font-medium text-muted">{t('pf.langs')} · {enabled.length}/{languageLimit(church)}</p>
         <p className="mt-1 text-[11px] text-muted">{t('pf.langsHint')}</p>

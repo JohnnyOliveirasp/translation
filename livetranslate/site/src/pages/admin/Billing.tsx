@@ -107,9 +107,9 @@ export default function Billing({ church }: { church: Church }) {
           <dl className="mt-5 grid grid-cols-2 gap-y-3 text-sm">
             <dt className="text-muted">{t('ad.status')}</dt><dd>{t('ad.status.' + church.status)}</dd>
             <dt className="text-muted">{church.status === 'active' ? (church.cancel_at_period_end ? t('ad.endsOn') : t('ad.renewsOn')) : church.status === 'trial' ? t('ad.trialEnds') : t('ad.accessUntil')}</dt>
-            <dd>{date(ends)}</dd>
+            <dd>{church.no_expiry && church.status === 'trial' ? t('ne.none') : date(ends)}</dd>
           </dl>
-          {church.status === 'trial' && daysLeft !== null && !subscribed && (
+          {church.status === 'trial' && daysLeft !== null && !subscribed && !church.no_expiry && (
             <p className="mt-4 rounded-xl bg-black/[0.04] px-4 py-3 text-sm">{t('ad.trialLeft').replace('{n}', String(daysLeft))}</p>
           )}
           {church.cancel_at_period_end && <p className="mt-4 text-xs text-amber-700">{t('ad.cancelScheduled')}</p>}

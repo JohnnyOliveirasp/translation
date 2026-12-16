@@ -169,7 +169,7 @@ function Overview({ church }: { church: Church }) {
   const link = `${SITE}/${church.slug}`;
   const copy = () => navigator.clipboard.writeText(link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); });
   const fmt = (d: string | null) => d ? new Date(d).toLocaleDateString(lang === 'pt' ? 'pt-BR' : lang) : '—';
-  const testeVencido = church.status === 'trial' && !!church.trial_ends_at && new Date(church.trial_ends_at).getTime() <= Date.now();
+  const testeVencido = !church.no_expiry && church.status === 'trial' && !!church.trial_ends_at && new Date(church.trial_ends_at).getTime() <= Date.now();
   return (
     <div className="grid gap-6 md:grid-cols-2">
       {testeVencido && (
@@ -194,7 +194,7 @@ function Overview({ church }: { church: Church }) {
         <dl className="grid grid-cols-2 gap-y-3">
           <dt className="text-muted">{t('ad.plan')}</dt><dd className="capitalize">{church.status === 'trial' ? t('ad.planTrial') : church.plan}</dd>
           <dt className="text-muted">{t('ad.status')}</dt><dd>{t('ad.status.' + church.status)}</dd>
-          <dt className="text-muted">{t('ad.trialEnds')}</dt><dd>{fmt(church.trial_ends_at)}</dd>
+          <dt className="text-muted">{t('ad.trialEnds')}</dt><dd>{church.no_expiry ? t('ne.none') : fmt(church.trial_ends_at)}</dd>
         </dl>
       </div>
 

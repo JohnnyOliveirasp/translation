@@ -1,6 +1,7 @@
 // Textos do glossário (0018) e do telão / OBS (16/12/2026). Juntados no DICT em dictionary.ts.
 export const FEATURES_DICT: Record<'en' | 'es' | 'pt', Record<string, string>> = {
   en: {
+    'ne.none': 'No expiry', 'ne.col': 'Never expires', 'ne.on': 'Never expires — on', 'ne.off': 'Never expires — off', 'ne.err': 'Could not change the setting.',
     'gl.title': 'Church glossary',
     'gl.hint': 'Names and terms the translation must get right: pastors, the church, ministries, places, words your church uses. The live translation (voice and captions) and the sermon PDF follow this list.',
     'gl.term': 'Name or term', 'gl.note': 'Note (optional)',
@@ -25,6 +26,7 @@ export const FEATURES_DICT: Record<'en' | 'es' | 'pt', Record<string, string>> =
     'scr.noLang': 'Choose a language in the link (?lang=es).',
   },
   es: {
+    'ne.none': 'Sin vencimiento', 'ne.col': 'No vence', 'ne.on': 'No vence — activado', 'ne.off': 'No vence — desactivado', 'ne.err': 'No se pudo cambiar el ajuste.',
     'gl.title': 'Glosario de la iglesia',
     'gl.hint': 'Nombres y términos que la traducción tiene que acertar: pastores, la iglesia, ministerios, lugares, palabras que usa su iglesia. La traducción en vivo (voz y subtítulos) y el PDF del sermón siguen esta lista.',
     'gl.term': 'Nombre o término', 'gl.note': 'Nota (opcional)',
@@ -48,6 +50,7 @@ export const FEATURES_DICT: Record<'en' | 'es' | 'pt', Record<string, string>> =
     'scr.noLang': 'Elija un idioma en el enlace (?lang=es).',
   },
   pt: {
+    'ne.none': 'Sem vencimento', 'ne.col': 'Não expira', 'ne.on': 'Não expira — ligado', 'ne.off': 'Não expira — desligado', 'ne.err': 'Não foi possível mudar a configuração.',
     'gl.title': 'Glossário da igreja',
     'gl.hint': 'Nomes e termos que a tradução precisa acertar: pastores, a igreja, ministérios, lugares, palavras que a sua igreja usa. A tradução ao vivo (voz e legenda) e o PDF do sermão seguem esta lista.',
     'gl.term': 'Nome ou termo', 'gl.note': 'Observação (opcional)',
