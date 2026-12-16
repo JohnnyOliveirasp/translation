@@ -10,7 +10,11 @@ import { CATALOGO, ORADOR } from './languages.js';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { gerarSermao } from './sermon-pdf.js';
 import { churchLogo, churchPublic } from './tenant.js';
-import { churchIdBySlug, abrirCulto, fecharCulto, somarIdioma, tarifaPorMinuto, dbAdminConfigurado, fusoDaIgreja, diaNoFuso } from './db-admin.js';
+import { churchIdBySlug, abrirCulto, fecharCulto, somarIdioma, tarifaPorMinuto, dbAdminConfigurado, fusoDaIgreja, diaNoFuso, glossarioDaIgreja } from './db-admin.js';
+import { instrucaoDoGlossario } from './glossary.js';
+
+// Glossário (0018): relido do banco no máximo a cada 60 s por igreja.
+const GLOSSARIO_TTL_MS = 60 * 1000;
 import { podeAbrirIdioma, aposTrecho } from './usage.js';
 import { ligarAvisosDeTeste } from './trial-alerts.js';
 
@@ -37,6 +41,25 @@ class SessionManager {
   }
 
   key(churchId, lang) { return `${churchId}:${lang}`; }
+
+  /** Glossário da igreja (0018) para a instrução da sessão. Devolve o texto em cache na hora
+   *  (a sessão nunca espera o banco) e renova em segundo plano quando passou do TTL.
+   *  `aguardar` = primeira ponte da igreja: espera a leitura (até 3 s) para a 1ª sessão já sair com ele. */
+  async atualizarGlossario(c, { aguardar = false } = {}) {
+    const agora = Date.now();
+    if (c.glossarioEm && agora - c.glossarioEm < GLOSSARIO_TTL_MS) return;
+    if (!c.glossarioLendo) {
+      c.glossarioLendo = glossarioDaIgreja(c.slug)
+        .then(lista => {
+          const texto = instrucaoDoGlossario(lista);
+          if (texto !== c.glossario) logSessao(c.slug, `glossário: ${texto ? `${texto.split('\n').length - 3} termo(s)` : 'vazio'}`);
+          c.glossario = texto; c.glossarioEm = Date.now();
+        })
+        .catch(e => { c.glossarioEm = Date.now(); this.logCusto(c, `glossário não lido: ${e?.message ?? e}`); })
+        .finally(() => { c.glossarioLendo = null; });
+    }
+    if (aguardar) await Promise.race([c.glossarioLendo, new Promise(r => setTimeout(r, 3000))]);
+  }
 
   /** Garante UMA ponte gravando a fala do orador por igreja (base do PDF do sermão).
    *  Só escolhe ponte JÁ ABERTA (running=true). Bug de 01/11–08/11: era chamada antes do start(),
@@ -206,6 +229,8 @@ class SessionManager {
       bridge.worship = !!c.muted;
       bridge.gravar = !c.private;   // reunião privada: traduz, mas não escreve transcrição em disco
       bridge.diaDoCulto = () => this.diaDoCulto(church.id);
+      await this.atualizarGlossario(c, { aguardar: true });
+      bridge.instrucaoGlossario = () => { this.atualizarGlossario(c); return c.glossario ?? null; };
       e = { bridge, vazioDesde: null, startedAt: Date.now(), churchId: church.id, lang, pico: 0 };
       this.entries.set(k, e);
       // ponte nova = o culto está vivo: zera a "última queda". Culto #48 (CR, 07/12): a anotação

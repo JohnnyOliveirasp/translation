@@ -19,6 +19,7 @@ export type Church = {
   stripe_account: 'us' | 'br' | null; stripe_subscription_id: string | null;
   current_period_end: string | null; cancel_at_period_end: boolean;
   language_limit: number | null;   // 0012: override da plataforma (null = limite do plano)
+  glossary?: { term: string; note?: string }[];   // 0018: nomes e termos para a tradução ao vivo
 };
 export type Role = 'admin' | 'operator';
 

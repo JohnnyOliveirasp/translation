@@ -19,7 +19,7 @@ const SILENCIO_AVISO = 20;   // segundos sem som até avisar o operador
 export default function Broadcast({ slug }: { slug: string }) {
   const { t } = useLang();
   const { navigate } = useRouter();
-  const { loading, user, memberships } = useAuth();
+  const { loading, user, memberships, isPlatformAdmin } = useAuth();
 
   const [langs, setLangs] = useState<string[] | null>(null);
   const [mics, setMics] = useState<MediaDeviceInfo[]>([]);
@@ -41,7 +41,15 @@ export default function Broadcast({ slug }: { slug: string }) {
   useEffect(() => { if (!loading && !user) navigate('/login'); }, [loading, user, navigate]);
 
   const m = memberships.find(x => x.churches.slug === slug);
-  const church: Church | undefined = m?.churches;
+  // Admin da PLATAFORMA (16/12): abre o broadcast de qualquer igreja, como o painel (?church=) já abre —
+  // a API aceita (requireMember viaPlataforma) e não aplica a trava de teste vencido. Antes dava "sem acesso".
+  const [comoPlataforma, setComoPlataforma] = useState<Church | null>(null);
+  useEffect(() => {
+    if (loading || !user || m || !isPlatformAdmin) { setComoPlataforma(null); return; }
+    supabase.from('churches').select('*').eq('slug', slug).maybeSingle()
+      .then(({ data }) => setComoPlataforma((data as Church | null) ?? null));
+  }, [loading, user, m, isPlatformAdmin, slug]);
+  const church: Church | undefined = m?.churches ?? comoPlataforma ?? undefined;
 
   // Favorito com o link antigo (a igreja trocou o link, 0013): leva para o atual.
   useEffect(() => {

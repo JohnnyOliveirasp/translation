@@ -84,6 +84,7 @@ export class TranslationBridge {
     this.escriba = false;
     this.gravar = true;   // false = reunião privada (0014): nenhuma transcrição vai para o disco
     this.diaDoCulto = () => null;   // o manager liga: 'AAAA-MM-DD' do culto em andamento
+    this.instrucaoGlossario = () => null;   // o manager liga: texto do glossário da igreja (0018) ou null
   }
 
   log(...a) { console.log(`[bridge:${this.tag}:${this.lang}]`, ...a); }
@@ -192,6 +193,11 @@ export class TranslationBridge {
       // áudio da troca de qualquer forma.
       sessionResumption: this.usarHandle() ? { handle: this.resumeHandle } : {},
     };
+
+    // GLOSSÁRIO DA IGREJA (0018): lido a cada sessão aberta — uma edição no painel no meio do
+    // culto entra na próxima renovação (goAway, ~10 min) ou no próximo idioma aberto.
+    const glossario = this.instrucaoGlossario();
+    if (glossario) config.systemInstruction = { parts: [{ text: glossario }] };
 
     // A1 — VOZ FIXA: sem isto o modelo sorteia voz nova a cada renovação de sessão
     // (no culto 09/08 a voz virou de mulher para homem no meio da pregação).

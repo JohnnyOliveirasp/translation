@@ -54,14 +54,22 @@ function ouvinteId() {
 export class ListenEngine {
   private room: any = null;
   private lang: string | null = null;
-  private id = ouvinteId();
+  private id: string;
+  /** Telão / OBS (16/12): só legenda — não toca áudio, não vigia o <audio>, não pede wake lock. */
+  private semAudio: boolean;
   private timers: number[] = [];
   private wake: any = null;
   private pausadoManual = false;
   private esperando: string | null = null;     // idioma escolhido esperando a transmissão começar
   private semAoVivoDesde: number | null = null;
 
-  constructor(private slug: string, private audio: HTMLAudioElement, private ev: ListenEvents = {}) {}
+  constructor(private slug: string, private audio: HTMLAudioElement | null, private ev: ListenEvents = {},
+              opts: { id?: string; semAudio?: boolean } = {}) {
+    // id próprio por instância: o telão com 2 idiomas abre 2 motores, e a presença é
+    // por id — o mesmo id faria um idioma "roubar" a presença do outro.
+    this.id = opts.id ?? ouvinteId();
+    this.semAudio = !!opts.semAudio || !audio;
+  }
 
   /** Sinal de vida + estado de mute, a cada 4s (também roda antes de escolher idioma). */
   iniciarPulso() {
@@ -140,6 +148,7 @@ export class ListenEngine {
     const alvo = `translator-${this.slug}-${lang}`;   // identidade da ponte DESTA igreja
 
     const ligar = (track: any) => {
+      if (this.semAudio || !this.audio) { this.ev.onEstado?.('ouvindo'); return; }
       track.attach(this.audio);
       this.audio.play().catch(() => this.ev.onPrecisaToque?.(true));
       this.ev.onEstado?.('ouvindo');
@@ -160,7 +169,8 @@ export class ListenEngine {
     room.on(LK.RoomEvent.Reconnecting, () => this.ev.onEstado?.('reconectando'));
     room.on(LK.RoomEvent.Reconnected, () => this.ev.onEstado?.('ouvindo'));
 
-    await room.connect(url, token, { autoSubscribe: true });
+    // telão: não assina a voz (só dados) — não gasta banda com áudio que ninguém ouve
+    await room.connect(url, token, { autoSubscribe: !this.semAudio });
 
     // a track pode já existir antes do listener entrar
     for (const p of room.remoteParticipants.values()) {
@@ -170,19 +180,26 @@ export class ListenEngine {
       }
     }
 
-    this.vigiarAudio();
-    this.pedirWakeLock();
+    if (!this.semAudio) {
+      this.vigiarAudio();
+      this.pedirWakeLock();
+    } else {
+      // sem track de áudio para "ligar": conectado à sala já é estar ouvindo (a legenda chega por dados)
+      this.ev.onEstado?.('ouvindo');
+    }
   }
 
   /** Chrome do iPhone pausa o <audio> no louvor longo e não retoma sozinho (15/08). */
   private vigiarAudio() {
+    const audio = this.audio;
+    if (!audio) return;
     const garantir = async () => {
       if (this.pausadoManual) return;
-      if (!this.audio.paused) { this.ev.onPrecisaToque?.(false); return; }
-      try { await this.audio.play(); this.ev.onPrecisaToque?.(false); }
+      if (!audio.paused) { this.ev.onPrecisaToque?.(false); return; }
+      try { await audio.play(); this.ev.onPrecisaToque?.(false); }
       catch { this.ev.onPrecisaToque?.(true); }   // política do navegador: só volta com toque
     };
-    this.audio.addEventListener('pause', garantir);
+    audio.addEventListener('pause', garantir);
     document.addEventListener('visibilitychange', garantir);
     this.timers.push(window.setInterval(garantir, 3000));
     this.garantirAgora = garantir;
@@ -195,6 +212,7 @@ export class ListenEngine {
 
   pausar(v: boolean) {
     this.pausadoManual = v;
+    if (!this.audio) return;
     if (v) this.audio.pause();
     else this.audio.play().catch(() => this.ev.onPrecisaToque?.(true));
   }

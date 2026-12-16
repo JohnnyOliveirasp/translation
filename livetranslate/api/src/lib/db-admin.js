@@ -61,6 +61,19 @@ export function diaNoFuso(tz, quando = new Date()) {
   } catch { return quando.toISOString().slice(0, 10); }
 }
 
+/** Glossário da igreja (0018), lido pelo servidor — tem nome de membro, não é público.
+ *  Sem service_role (teste local): GLOSSARY_DEV_FILE pode apontar um JSON { slug: [...] }. */
+export async function glossarioDaIgreja(slug) {
+  const s = String(slug || '').toLowerCase();
+  if (!dbAdminConfigurado()) {
+    if (!process.env.GLOSSARY_DEV_FILE) return [];
+    const { readFileSync } = await import('node:fs');
+    try { return JSON.parse(readFileSync(process.env.GLOSSARY_DEV_FILE, 'utf8'))[s] ?? []; } catch { return []; }
+  }
+  const rows = await rest(`churches?select=glossary&slug=eq.${encodeURIComponent(s)}&limit=1`);
+  return rows?.[0]?.glossary ?? [];
+}
+
 /** Linha completa da igreja (campos de cobrança inclusos) — só para as rotas de billing. */
 export async function igrejaPorSlug(slug) {
   const rows = await rest(`churches?select=id,slug,name,country,billing_currency,plan,status,trial_ends_at,stripe_account,stripe_customer_id,stripe_subscription_id,current_period_end,cancel_at_period_end&slug=eq.${encodeURIComponent(String(slug || '').toLowerCase())}&limit=1`);

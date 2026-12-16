@@ -11,6 +11,7 @@ import QrCode, { downloadQrPng } from '../../components/QrCode';
 import ChurchLogo, { detectLightLogo } from '../../components/ChurchLogo';
 import { downloadPosterPdf } from '../../lib/poster';
 import Billing from './Billing';
+import { GlossaryCard, ScreenLinksCard } from './Features';
 
 type Tab = 'overview' | 'settings' | 'languages' | 'team' | 'services' | 'sermons' | 'billing';
 const SITE = 'https://livetranslate.church';
@@ -229,6 +230,8 @@ function Overview({ church }: { church: Church }) {
           </div>
         </div>
       </div>
+
+      <ScreenLinksCard church={church} />
     </div>
   );
 }
@@ -436,6 +439,7 @@ function LanguagesTab({ church }: { church: Church }) {
           );
         })}
       </div>
+      <GlossaryCard church={church} />
     </div>
   );
 }

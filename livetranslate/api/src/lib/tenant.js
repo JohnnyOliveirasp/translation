@@ -55,6 +55,9 @@ export async function requireMember(req, slug) {
   // Consulta COM O TOKEN DO USUÁRIO: a RLS só devolve as igrejas dele.
   const q = new URL(`${SUPA_URL}/rest/v1/memberships`);
   q.searchParams.set('select', 'role,churches(id,slug,name,livekit_room,speaker_lang,status,private_mode,trial_ends_at)');
+  // Só os vínculos DELE: para o admin da plataforma a RLS devolve os de todo mundo, e o vínculo de
+  // outra pessoa fazia ele parecer membro comum (sem viaPlataforma) — 16/12, barrava no teste vencido.
+  q.searchParams.set('user_id', `eq.${user.id}`);
   const m = await fetch(q, { headers: { apikey: ANON, Authorization: `Bearer ${token}` } });
   if (!m.ok) return { error: 'membership lookup failed', status: 403 };
   const rows = await m.json();
