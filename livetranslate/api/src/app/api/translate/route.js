@@ -68,11 +68,12 @@ export async function POST(req) {
     }
     if (action === 'stop-all') {
       manager.igreja(church);   // garante o estado de reunião privada (0014) antes de decidir sobre PDF/e-mail
-      const sermoes = await manager.stopAll(church.id, church.name);
+      const dia = manager.diaDoCulto(church.id);   // antes do stopAll (ele zera o dia do culto)
+      const sermoes = await manager.stopAll(church.id, church.name, undefined, dia);
       // e-mail do sermão: a lista é lida AGORA com o token de quem encerrou; o envio sai
       // daqui a alguns minutos. Sem await — o operador não espera por isso.
       const token = (req.headers.get('authorization') || '').replace(/^Bearer /, '');
-      if (!church.privateMode) agendarEnvioSermao({ slug: church.slug, feitos: sermoes, token }).catch(() => {});
+      if (!church.privateMode) agendarEnvioSermao({ slug: church.slug, feitos: sermoes, token, dia }).catch(() => {});
       return json({ ok: true, sermoes });
     }
     return json({ error: 'invalid action' }, 400);

@@ -43,6 +43,24 @@ export async function churchIdBySlug(slug) {
   return id;
 }
 
+/** Fuso horário da igreja (0016). Sem banco/coluna: Nova York (a Redeem). */
+const fusoPorSlug = new Map();
+export async function fusoDaIgreja(slug) {
+  const s = String(slug || '').toLowerCase();
+  if (fusoPorSlug.has(s)) return fusoPorSlug.get(s);
+  const rows = await rest(`churches?select=timezone&slug=eq.${encodeURIComponent(s)}&limit=1`).catch(() => null);
+  const tz = rows?.[0]?.timezone || 'America/New_York';
+  fusoPorSlug.set(s, tz);
+  return tz;
+}
+
+/** 'AAAA-MM-DD' de agora no fuso dado. */
+export function diaNoFuso(tz, quando = new Date()) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(quando);
+  } catch { return quando.toISOString().slice(0, 10); }
+}
+
 /** Linha completa da igreja (campos de cobrança inclusos) — só para as rotas de billing. */
 export async function igrejaPorSlug(slug) {
   const rows = await rest(`churches?select=id,slug,name,country,billing_currency,plan,status,trial_ends_at,stripe_account,stripe_customer_id,stripe_subscription_id,current_period_end,cancel_at_period_end&slug=eq.${encodeURIComponent(String(slug || '').toLowerCase())}&limit=1`);

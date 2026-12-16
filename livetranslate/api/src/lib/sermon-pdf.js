@@ -546,7 +546,7 @@ async function gerarPdfChromium({ igreja, data, lang, paragrafos: pars, destino,
 
 /** Gera todos os PDFs do culto de hoje desta igreja (original + cada idioma).
  *  `logo` (opcional) = { buf, isLight } — vem do bucket público via tenant.churchLogo. */
-export async function gerarSermao(slug, igrejaNome, dia = new Date().toISOString().slice(0, 10), logo = null) {
+export async function gerarSermao(slug, igrejaNome, dia = new Date().toISOString().slice(0, 10), logo = null, orador = 'en') {
   const chave = dia.replace(/-/g, '');
   const feitos = [];
 
@@ -562,7 +562,7 @@ export async function gerarSermao(slug, igrejaNome, dia = new Date().toISOString
   for (const [lang, caminho] of pares) {
     const linhas = lerLog(caminho);
     if (linhas.length < 20) continue;                 // trecho curto demais: não vira sermão
-    const codigo = lang === '__orig__' ? 'en' : lang;
+    const codigo = lang === '__orig__' ? (orador || 'en') : lang;
     const pars = paragrafos(linhas, codigo);
     if (!pars.length) continue;
     const etiqueta = lang === '__orig__' ? 'original' : lang;

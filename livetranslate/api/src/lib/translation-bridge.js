@@ -16,15 +16,20 @@ import { appendFileSync } from 'node:fs';
 // trocas de voz e um pulo de conteúdo sem diagnóstico possível. Aqui fica em disco.
 /** Transcrição do que o ORADOR falou, no idioma dele — base do PDF do sermão.
  *  Uma linha por trecho: "HH:MM:SS texto". Só a ponte escriba da igreja escreve. */
-export function logSermao(tag, texto) {
-  try { appendFileSync(`logs/sermao-${tag}-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.log`,
+// DIA DO ARQUIVO = dia do CULTO, fixado quando o broadcast começa, no fuso da igreja
+// (session-manager `diaDoCulto`). Antes era a data UTC do relógio: culto da noite que passa da
+// meia-noite UTC (19h em NY, 21h no Brasil) partia o sermão em dois arquivos e o PDF saía pela metade.
+const chaveDoDia = (dia) => (dia || new Date().toISOString().slice(0, 10)).replace(/-/g, '');
+
+export function logSermao(tag, texto, dia) {
+  try { appendFileSync(`logs/sermao-${tag}-${chaveDoDia(dia)}.log`,
     `${new Date().toISOString().slice(11, 19)} ${texto}
 `); } catch {}
 }
 
 /** Tradução publicada para os ouvintes de um idioma — vira o PDF naquele idioma. */
-export function logTraducao(tag, lang, texto) {
-  try { appendFileSync(`logs/traducao-${tag}-${lang}-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.log`,
+export function logTraducao(tag, lang, texto, dia) {
+  try { appendFileSync(`logs/traducao-${tag}-${lang}-${chaveDoDia(dia)}.log`,
     `${new Date().toISOString().slice(11, 19)} ${texto}
 `); } catch {}
 }
@@ -72,6 +77,7 @@ export class TranslationBridge {
     // é o mesmo para todos os idiomas, gravar em todas duplicaria o sermão)
     this.escriba = false;
     this.gravar = true;   // false = reunião privada (0014): nenhuma transcrição vai para o disco
+    this.diaDoCulto = () => null;   // o manager liga: 'AAAA-MM-DD' do culto em andamento
   }
 
   log(...a) { console.log(`[bridge:${this.tag}:${this.lang}]`, ...a); }
@@ -295,7 +301,7 @@ export class TranslationBridge {
     if (sess && sess !== this.session && sess !== this.drenando) return;
     const sc = msg.serverContent;
     if (this.gravar && this.escriba && sc?.inputTranscription?.text && !this.worship) {
-      logSermao(this.tag, sc.inputTranscription.text);
+      logSermao(this.tag, sc.inputTranscription.text, this.diaDoCulto());
     }
     if (this.worship) {
       // letra: o que foi CANTADO (transcrição de entrada) + a versão no idioma do ouvinte
@@ -306,7 +312,7 @@ export class TranslationBridge {
     }
     if (sc?.outputTranscription?.text) {
       this.sendLegenda(sc.outputTranscription.text);
-      if (this.gravar) logTraducao(this.tag, this.lang, sc.outputTranscription.text);
+      if (this.gravar) logTraducao(this.tag, this.lang, sc.outputTranscription.text, this.diaDoCulto());
     }
     for (const part of sc?.modelTurn?.parts ?? []) {
       if (part.inlineData?.data) this.enqueuePlayback(Buffer.from(part.inlineData.data, 'base64'));

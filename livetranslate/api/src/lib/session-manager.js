@@ -10,7 +10,7 @@ import { CATALOGO, ORADOR } from './languages.js';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { gerarSermao } from './sermon-pdf.js';
 import { churchLogo, churchPublic } from './tenant.js';
-import { churchIdBySlug, abrirCulto, fecharCulto, somarIdioma, tarifaPorMinuto, dbAdminConfigurado } from './db-admin.js';
+import { churchIdBySlug, abrirCulto, fecharCulto, somarIdioma, tarifaPorMinuto, dbAdminConfigurado, fusoDaIgreja, diaNoFuso } from './db-admin.js';
 import { podeAbrirIdioma, aposTrecho } from './usage.js';
 
 // Culto sem nenhuma ponte por este tempo = acabou sem "End broadcast" → fecha sozinho no banco.
@@ -70,6 +70,24 @@ class SessionManager {
     return c;
   }
 
+  /** Dia do culto ('AAAA-MM-DD', fuso da igreja), fixado no começo da transmissão e mantido até o
+   *  encerramento — todo o sermão cai no mesmo arquivo, mesmo passando da meia-noite. */
+  diaDoCulto(churchId) {
+    const c = this.churches.get(churchId);
+    if (!c) return diaNoFuso('America/New_York');
+    if (!c.dia) this.fixarDia(c);
+    return c.dia;
+  }
+
+  fixarDia(c) {
+    c.dia = diaNoFuso(c.tz || 'America/New_York');
+    if (!c.tz) {
+      // primeira vez desta igreja no processo: busca o fuso e corrige o dia se for diferente
+      // (acontece em milissegundos — antes de a primeira fala chegar)
+      fusoDaIgreja(c.slug).then(tz => { c.tz = tz; if (c.dia) c.dia = diaNoFuso(tz); }).catch(() => {});
+    }
+  }
+
   /** Sinal de vida do PC do broadcast. `inicio` = entrou no ar (set-source); os demais sinais
    *  (set-mute, lote do detector) só renovam — ou rearmam, se a API reiniciou no meio do culto. */
   sinalDoOperador(church, { inicio = false } = {}) {
@@ -83,6 +101,8 @@ class SessionManager {
       // completo (a transcrição é do dia inteiro). No set-source a rota já faz isso.
       if (!inicio && c.encerradoEm) cancelarEnvio(c.slug, 'PC do broadcast voltou ao ar');
     }
+    if (inicio && !c.serviceId && !c.cultoPromise && [...this.entries.values()].every(e => e.churchId !== church.id)) c.dia = null;   // culto novo: dia novo
+    if (!c.dia) this.fixarDia(c);
     c.noAr = true;
     c.operadorVisto = agora;
     if (church.name) c.nome = church.name;
@@ -91,7 +111,7 @@ class SessionManager {
   /** PC do broadcast sumiu há FIM_AUTOMATICO_MS: mesmas rotinas do "End broadcast" (stop-all da rota). */
   async encerrarSozinho(churchId, c) {
     const min = Math.round((Date.now() - c.operadorVisto) / 60000);
-    const dia = new Date(c.operadorVisto).toISOString().slice(0, 10);   // o dia em que a transmissão acabou
+    const dia = this.diaDoCulto(churchId);   // o dia em que o culto COMEÇOU (fuso da igreja)
     c.noAr = false;   // já, para a varredura de 5 s não disparar duas vezes
     logSessao(c.slug, `ENCERRAMENTO AUTOMÁTICO: PC do broadcast sem sinal há ${min} min (ninguém clicou End broadcast)`);
     try {
@@ -183,6 +203,7 @@ class SessionManager {
       // sermão (PDF/e-mail de 20/09 saíram com letra — achado em 22/09).
       bridge.worship = !!c.muted;
       bridge.gravar = !c.private;   // reunião privada: traduz, mas não escreve transcrição em disco
+      bridge.diaDoCulto = () => this.diaDoCulto(church.id);
       e = { bridge, vazioDesde: null, startedAt: Date.now(), churchId: church.id, lang, pico: 0 };
       this.entries.set(k, e);
       c.eventStartedAt ??= Date.now();
@@ -356,6 +377,8 @@ class SessionManager {
 
   async #stopAll(churchId, nomeIgreja, motivo, dia) {
     const c = this.churches.get(churchId);
+    dia ??= this.diaDoCulto(churchId);
+    if (c) c.dia = null;   // o próximo broadcast começa outro dia de culto
     if (c) { c.noAr = false; c.encerradoEm = Date.now(); }   // antes dos awaits: a trava não dispara por cima
     for (const [, e] of [...this.entries]) {
       if (e.churchId === churchId) await this.teardown(churchId, e.lang, motivo);
@@ -370,7 +393,7 @@ class SessionManager {
     try {
       // logo no cabeçalho do PDF — se o bucket falhar, o PDF sai sem logo, nunca deixa de sair
       const logo = await churchLogo(c?.slug).catch(() => null);
-      const feitos = await gerarSermao(c?.slug ?? String(churchId), nomeIgreja ?? c?.slug ?? '', dia, logo);
+      const feitos = await gerarSermao(c?.slug ?? String(churchId), nomeIgreja ?? c?.slug ?? '', dia, logo, c?.sourceLang);
       for (const f of feitos) this.logCusto(c ?? { slug: churchId }, `PDF ${f.lang} paginas=${f.paginas} palavras=${f.palavras} motor=${f.motor}${f.erro ? ` erro="${f.erro}"` : ''} -> ${f.arquivo}`);
       return feitos;
     } catch (e) {
