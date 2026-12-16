@@ -26,7 +26,13 @@ function loadLiveKit(): Promise<LK> {
   return lkPromise;
 }
 
-export type Estado = 'inicio' | 'conectando' | 'ouvindo' | 'reconectando';
+// aguardando = escolheu o idioma, mas a igreja ainda não entrou no ar (entra sozinho quando entrar)
+// encerrado  = a transmissão terminou (volta sozinho se o operador entrar no ar de novo)
+export type Estado = 'inicio' | 'conectando' | 'ouvindo' | 'reconectando' | 'aguardando' | 'encerrado';
+
+/** Sem "no ar" por este tempo, ouvindo = a transmissão acabou. Folga para um restart da API
+ *  (o servidor leva até ~20 s para rever o PC do broadcast). */
+const FIM_SEM_AO_VIVO_MS = 45000;
 
 export type ListenEvents = {
   onEstado?: (e: Estado) => void;
@@ -35,6 +41,7 @@ export type ListenEvents = {
   onMutado?: (m: boolean) => void;
   onPrecisaToque?: (v: boolean) => void;
   onErro?: (msg: string) => void;
+  onAoVivo?: (aoVivo: boolean) => void;
 };
 
 /** id estável deste ouvinte (sobrevive a recarregar a página) */
@@ -51,6 +58,8 @@ export class ListenEngine {
   private timers: number[] = [];
   private wake: any = null;
   private pausadoManual = false;
+  private esperando: string | null = null;     // idioma escolhido esperando a transmissão começar
+  private semAoVivoDesde: number | null = null;
 
   constructor(private slug: string, private audio: HTMLAudioElement, private ev: ListenEvents = {}) {}
 
@@ -67,10 +76,38 @@ export class ListenEngine {
         if (!r.ok) return;
         const d = await r.json();
         this.ev.onMutado?.(!!d.muted);
+        this.acompanharTransmissao(d.live !== false);   // API antiga não manda `live`: trata como no ar
       } catch { /* sinal de vida é best-effort */ }
     };
     tick();
     this.timers.push(window.setInterval(tick, 4000));
+  }
+
+  /** Começo e fim da transmissão, a cada pulso. */
+  private acompanharTransmissao(aoVivo: boolean) {
+    this.ev.onAoVivo?.(aoVivo);
+    if (aoVivo) {
+      this.semAoVivoDesde = null;
+      if (this.esperando) {
+        const l = this.esperando;
+        this.esperando = null;
+        this.ouvir(l).catch(e => this.ev.onErro?.(e instanceof Error ? e.message : String(e)));
+      }
+      return;
+    }
+    if (!this.lang || !this.room) return;
+    this.semAoVivoDesde ??= Date.now();
+    if (Date.now() - this.semAoVivoDesde > FIM_SEM_AO_VIVO_MS) this.transmissaoTerminou();
+  }
+
+  /** O PC do broadcast saiu do ar: solta a sala e a presença (01/11: um iPhone aberto segurou a
+   *  ponte depois do culto) e fica esperando — se o operador voltar ao ar, reconecta sozinho. */
+  private async transmissaoTerminou() {
+    const l = this.lang;
+    await this.sair();
+    this.esperando = l;
+    this.ev.onEstado?.('encerrado');
+    this.iniciarPulso();
   }
 
   async ouvir(lang: string) {
@@ -81,6 +118,13 @@ export class ListenEngine {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ slug: this.slug, action: 'request', lang, id: this.id }),
     });
+    if (pedido.status === 409) {
+      // a igreja ainda não entrou no ar: o pulso tenta de novo quando ela entrar
+      this.lang = null;
+      this.esperando = lang;
+      this.ev.onEstado?.('aguardando');
+      return;
+    }
     if (!pedido.ok) throw new Error((await pedido.json().catch(() => ({}))).error || 'could not start translation');
 
     const rt = await fetch('/api/token', {
@@ -156,6 +200,7 @@ export class ListenEngine {
   }
 
   async sair() {
+    this.esperando = null; this.semAoVivoDesde = null;
     if (this.lang) {
       fetch('/api/translate', {
         method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },

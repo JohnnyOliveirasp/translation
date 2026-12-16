@@ -32,6 +32,7 @@ export default function Broadcast({ slug }: { slug: string }) {
   const [ouvintes, setOuvintes] = useState<Record<string, number>>({});
   const [cfg, setCfg] = useState<Cfg>({ ...CFG_PADRAO });
   const [ajustes, setAjustes] = useState(false);
+  const [encerrando, setEncerrando] = useState(false);
   const engine = useRef<BroadcastEngine | null>(null);
 
   useEffect(() => { if (!loading && !user) navigate('/login'); }, [loading, user, navigate]);
@@ -88,10 +89,17 @@ export default function Broadcast({ slug }: { slug: string }) {
     }
   }
 
+  // Um clique só (25/10: PDFs saíram 4x). O servidor gera os PDFs antes de responder —
+  // leva alguns segundos e o operador clicava de novo achando que não tinha pegado.
   async function encerrar() {
-    await engine.current?.encerrar();
-    engine.current = null;
-    setFase('pronto'); setJanela(null); setMuted(null); setOuvintes({});
+    if (encerrando) return;
+    setEncerrando(true);
+    try { await engine.current?.encerrar(); }
+    finally {
+      engine.current = null;
+      setEncerrando(false);
+      setFase('pronto'); setJanela(null); setMuted(null); setOuvintes({});
+    }
   }
 
   function trocarModo(mm: Modo) { setModo(mm); engine.current?.setModo(mm); }
@@ -249,8 +257,9 @@ export default function Broadcast({ slug }: { slug: string }) {
               )}
             </div>
 
-            <button onClick={encerrar} className="rounded-full border border-red-200 bg-red-50 px-7 py-3.5 text-sm text-red-700">
-              {t('bc.stop')}
+            <button onClick={encerrar} disabled={encerrando}
+              className="rounded-full border border-red-200 bg-red-50 px-7 py-3.5 text-sm text-red-700 disabled:opacity-60">
+              {encerrando ? t('bc.stopping') : t('bc.stop')}
             </button>
           </section>
         )}

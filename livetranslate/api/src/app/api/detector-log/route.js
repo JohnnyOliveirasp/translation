@@ -11,6 +11,7 @@
 import { NextResponse } from 'next/server';
 import { appendFileSync, mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs';
 import { requireMember } from '@/lib/tenant';
+import { manager } from '@/lib/session-manager';
 
 const DIR = 'logs';
 const RETENCAO_DIAS = Number(process.env.DETECTOR_LOG_DAYS) || 30;
@@ -35,6 +36,10 @@ export async function POST(req) {
 
   const auth = await requireMember(req, body.slug);
   if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
+  // Cada lote (a cada ~20 s) é o sinal de vida do PC do broadcast — base da trava de
+  // encerramento automático (session-manager: sem sinal por 15 min = fim do culto).
+  try { manager.sinalDoOperador({ ...auth.church, id: `slug:${auth.church.slug}` }); } catch {}
 
   const rows = Array.isArray(body.rows) ? body.rows.slice(0, 2000) : [];
   const linhas = rows

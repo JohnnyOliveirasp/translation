@@ -55,10 +55,12 @@ export async function POST(req) {
       // o culto não tinha acabado (encerrou sem querer) — o próximo End broadcast reagenda.
       cancelarEnvio(church.slug, 'operador voltou ao ar');
       manager.setSource(church, lang);
+      manager.sinalDoOperador(church, { inicio: true });   // arma a trava de encerramento automático
       return json({ ok: true, sourceLang: lang });
     }
     if (action === 'set-mute') {
       const mudou = manager.setMuted(church, !!body.muted);
+      manager.sinalDoOperador(church);
       // só a transição vira log (a timeline de mutes de um culto teve de ser
       // reconstruída do nginx uma vez — desde então fica em disco)
       if (mudou) logSessao(church.slug, `${body.muted ? 'MUTE' : 'UNMUTE'} (${body.by || 'operador'})`);
@@ -75,6 +77,7 @@ export async function POST(req) {
     }
     return json({ error: 'invalid action' }, 400);
   } catch (e) {
+    if (e?.code === 'not-live') return json({ error: e.message, code: 'not-live' }, 409);
     return json({ error: e.message }, 500);
   }
 }

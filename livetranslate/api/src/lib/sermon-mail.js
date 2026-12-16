@@ -21,6 +21,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { enviarEmail, emailConfigurado, logEmail, mascarar } from './email.js';
 import { churchPublic } from './tenant.js';
+import { listaDeEnvioServidor } from './db-admin.js';
 
 const SUPA_URL = process.env.SUPABASE_URL;
 const ANON = process.env.SUPABASE_ANON_KEY;
@@ -117,7 +118,8 @@ export async function agendarEnvioSermao({ slug, feitos, token, dia = new Date()
   try {
     if (!feitos?.length) { logEmail(`NADA A ENVIAR ${slug}: nenhum PDF gerado`); return; }
     if (!emailConfigurado()) { logEmail(`NÃO AGENDADO ${slug}: e-mail não configurado (RESEND_API_KEY / RESEND_FROM_EMAIL)`); return; }
-    const lista = await listaDeEnvio(slug, token);
+    // sem token = encerramento automático (ninguém clicou): o servidor lê a lista
+    const lista = token ? await listaDeEnvio(slug, token) : await listaDeEnvioServidor(slug);
     const pub = await churchPublic(slug).catch(() => null);
     cancelarEnvio(slug, 'reagendado por novo End broadcast');
     const minutos = Math.max(0, Number(process.env.SERMON_MAIL_DELAY_MINUTES ?? 10));

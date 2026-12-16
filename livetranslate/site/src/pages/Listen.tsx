@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Headphones, Loader2, Mail, Pause, Play, Volume2 } from 'lucide-react';
+import { Check, Clock, Headphones, Loader2, Mail, Pause, Play, Volume2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import ChurchLogo from '../components/ChurchLogo';
 import { LANGUAGE_CATALOG } from '../lib/languages';
@@ -31,6 +31,7 @@ export default function Listen({ slug }: { slug: string }) {
   const [assinado, setAssinado] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erroEmail, setErroEmail] = useState<string | null>(null);
+  const [aoVivo, setAoVivo] = useState<boolean | null>(null);   // PC do broadcast no ar (null = ainda não sabe)
   const audioRef = useRef<HTMLAudioElement>(null);
   const engineRef = useRef<ListenEngine | null>(null);
   const legendaRef = useRef<HTMLDivElement>(null);
@@ -61,6 +62,9 @@ export default function Listen({ slug }: { slug: string }) {
     const eng = new ListenEngine(slug, audioRef.current, {
       onEstado: setEstado,
       onMutado: setMutado,
+      onAoVivo: setAoVivo,
+      // falha ao conectar sozinho (depois de esperar a transmissão): volta para a escolha com o erro
+      onErro: msg => { setErro(msg); setLang(null); setEstado('inicio'); },
       onPrecisaToque: setPrecisaToque,
       onLetra: parte => setLetra(prev => ({
         original: (prev.original + (parte.original ?? '')).slice(-400),
@@ -155,6 +159,11 @@ export default function Listen({ slug }: { slug: string }) {
       {estado === 'inicio' ? (
         <section className="surface mt-8 rounded-3xl p-6 shadow-[0_40px_120px_-60px_rgba(0,0,0,0.25)]">
           <p className="flex items-center justify-center gap-2 text-sm text-muted"><Headphones className="h-4 w-4" /> {t('lst.headphones')}</p>
+          {aoVivo === false && (
+            <p className="mt-5 flex items-start gap-2 rounded-xl bg-black/[0.04] px-4 py-3 text-left text-sm text-ink">
+              <Clock className="mt-0.5 h-4 w-4 shrink-0 text-muted" /> {t('lst.notLive')}
+            </p>
+          )}
           <p className="mt-5 text-sm text-muted">{t('lst.pick')}</p>
           <div className="mt-4 grid gap-2">
             {langs.length === 0 && <p className="text-sm text-muted">{t('lst.noLangs')}</p>}
@@ -175,6 +184,10 @@ export default function Listen({ slug }: { slug: string }) {
               <p className="flex items-center justify-center gap-2 text-sm text-muted"><Loader2 className="h-4 w-4 animate-spin" /> {s.connecting}</p>
             )}
             {estado === 'reconectando' && <p className="text-sm text-muted">{s.reconnecting}</p>}
+            {estado === 'aguardando' && (
+              <p className="flex items-start justify-center gap-2 text-sm text-ink"><Clock className="mt-0.5 h-4 w-4 shrink-0 text-muted" /> {s.waiting}</p>
+            )}
+            {estado === 'encerrado' && <p className="font-serif text-2xl">{s.ended}</p>}
 
             {estado === 'ouvindo' && (mutado ? (
               <div>
@@ -202,19 +215,21 @@ export default function Listen({ slug }: { slug: string }) {
               </button>
             )}
 
-            {estado === 'ouvindo' && (
+            {(estado === 'ouvindo' || estado === 'aguardando' || estado === 'encerrado') && (
               <div className="mt-6 flex items-center justify-center gap-3">
-                <button onClick={alternarPausa} className="inline-flex items-center gap-2 rounded-full border border-black/10 px-5 py-2.5 text-sm">
-                  {pausado ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
-                  {pausado ? s.resume : s.pause}
-                </button>
+                {estado === 'ouvindo' && (
+                  <button onClick={alternarPausa} className="inline-flex items-center gap-2 rounded-full border border-black/10 px-5 py-2.5 text-sm">
+                    {pausado ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+                    {pausado ? s.resume : s.pause}
+                  </button>
+                )}
                 <button onClick={voltar} className="text-sm text-muted underline underline-offset-4">{s.change}</button>
               </div>
             )}
           </div>
 
           {/* PDF por e-mail — sem cadastro, só o endereço. Reunião privada (0014): nada é enviado, então nem oferece. */}
-          {estado === 'ouvindo' && !church?.private_mode && (
+          {(estado === 'ouvindo' || estado === 'aguardando' || estado === 'encerrado') && !church?.private_mode && (
             <div className="surface mt-4 rounded-3xl p-5">
               {assinado ? (
                 <p className="flex items-center justify-center gap-2 text-sm text-ink">

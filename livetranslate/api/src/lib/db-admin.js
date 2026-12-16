@@ -60,6 +60,20 @@ export async function atualizarIgreja(id, campos) {
   await rest(`churches?id=eq.${Number(id)}`, { method: 'PATCH', body: campos, prefer: 'return=minimal' });
 }
 
+/** Lista de envio do sermão lida PELO SERVIDOR — mesmo formato do RPC `sermon_mailing_list`.
+ *  Só para o encerramento automático (29/11): o PC do broadcast sumiu, não há token de ninguém. */
+export async function listaDeEnvioServidor(slug) {
+  const igrejas = await rest(`churches?select=id,name,speaker_lang,logo_path,sermon_recipients&slug=eq.${encodeURIComponent(String(slug || '').toLowerCase())}&limit=1`);
+  const ig = igrejas?.[0];
+  if (!ig) throw new Error('igreja não encontrada (ou service_role ausente)');
+  const ouvintes = await rest(`listener_emails?select=email,lang_code,unsubscribe_token&church_id=eq.${ig.id}&unsubscribed_at=is.null&order=id`);
+  return {
+    name: ig.name, speaker_lang: ig.speaker_lang, logo_path: ig.logo_path,
+    recipients: ig.sermon_recipients ?? [],
+    listeners: (ouvintes ?? []).map(o => ({ email: o.email, lang: o.lang_code, token: o.unsubscribe_token })),
+  };
+}
+
 // ── culto (services) ──────────────────────────────────────────────────────────────────
 /** Abre um culto; se já houver um aberto (processo reiniciou no meio), reaproveita. */
 export async function abrirCulto(churchId) {

@@ -80,8 +80,17 @@ export class TranslationBridge {
     this.running = true;
     this.stats.startedAt = Date.now();
 
+    // Parada NO MEIO da abertura (End broadcast / ocioso enquanto conectava): sem esta
+    // checagem o start seguia depois do stop() e deixava Gemini + sala abertos sem dono.
+    const abortouNoMeio = async () => {
+      if (this.running) return;
+      await this.stop();
+      throw new Error('bridge stopped while starting');
+    };
+
     // 1. Sessão Gemini
     await this.connectGemini();
+    await abortouNoMeio();
 
     // 2. Sala LiveKit
     const at = new AccessToken(process.env.LIVEKIT_API_KEY, process.env.LIVEKIT_API_SECRET, {
@@ -102,6 +111,7 @@ export class TranslationBridge {
     });
 
     await this.room.connect(process.env.LIVEKIT_URL, await at.toJwt(), { autoSubscribe: false, dynacast: false });
+    await abortouNoMeio();
     this.log('conectado à sala', this.roomName);
 
     for (const p of this.room.remoteParticipants.values()) {
@@ -115,6 +125,7 @@ export class TranslationBridge {
     const track = LocalAudioTrack.createAudioTrack(`translator-${this.tag}-${this.lang}`, this.source);
     const opts = new TrackPublishOptions({ source: TrackSource.SOURCE_MICROPHONE });
     await this.room.localParticipant.publishTrack(track, opts);
+    await abortouNoMeio();
     this.log('track de tradução publicada');
     this.manterVivo();
   }

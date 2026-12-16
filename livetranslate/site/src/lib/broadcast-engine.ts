@@ -59,6 +59,7 @@ export class BroadcastEngine {
   modo: Modo = 'AUTO';
   muted: boolean | null = null;   // null = ainda não aplicado
   rodando = false;
+  private encerrando: Promise<void> | null = null;
 
   constructor(private slug: string, private ev: EngineEvents = {}) {}
 
@@ -229,7 +230,12 @@ export class BroadcastEngine {
     } catch { this.logBuf = rows.concat(this.logBuf); }  // devolve ao buffer e tenta no próximo lote
   }
 
-  async encerrar() {
+  /** Idempotente: o botão e a desmontagem da página podem chamar juntos — um stop-all só. */
+  encerrar() {
+    return (this.encerrando ??= this.encerrarDeVez());
+  }
+
+  private async encerrarDeVez() {
     this.rodando = false;
     await this.enviarLog();
     this.despejar();

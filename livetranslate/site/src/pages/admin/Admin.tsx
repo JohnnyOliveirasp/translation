@@ -354,9 +354,29 @@ function Settings({ church }: { church: Church }) {
             }} />
         </label>
         {church.private_mode && <p className="mt-3 text-sm font-medium">{t('ad.privateOn')}</p>}
+        <UltimaMudancaPrivada churchId={church.id} valor={church.private_mode} escuro={church.private_mode} />
       </div>
       </div>
     </form>
+  );
+}
+
+/** Quem mexeu por último na Reunião privada (0015 — 08/11 ligou e desligou sem ninguém saber quem).
+ *  Sem a migration aplicada a consulta falha e a linha simplesmente não aparece. */
+function UltimaMudancaPrivada({ churchId, valor, escuro }: { churchId: number; valor: boolean; escuro: boolean }) {
+  const { t, lang } = useLang();
+  const [ult, setUlt] = useState<{ new_value: string; changed_by_email: string | null; changed_at: string } | null>(null);
+  useEffect(() => {
+    supabase.from('church_audit').select('new_value, changed_by_email, changed_at')
+      .eq('church_id', churchId).eq('field', 'private_mode').order('changed_at', { ascending: false }).limit(1)
+      .then(({ data }) => setUlt(data?.[0] ?? null));
+  }, [churchId, valor]);   // `valor` muda depois de cada clique → relê
+  if (!ult) return null;
+  const quando = new Date(ult.changed_at).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' });
+  return (
+    <p className={`mt-3 text-xs ${escuro ? 'text-white/70' : 'text-muted'}`}>
+      {t('ad.privateLast')}: {ult.new_value === 'true' ? t('ad.privateOnWord') : t('ad.privateOffWord')} {t('ad.privateBy')} {ult.changed_by_email ?? t('ad.privateServer')} · {quando}
+    </p>
   );
 }
 
