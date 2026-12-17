@@ -395,3 +395,17 @@ Saiu "Unlimited Sundays / Domingos ilimitados", "sem cobrança por hora" e "uso 
 4. Ainda da §32: nome jurídico/foro/e-mail de contato nos termos; Winston (sobrenome/cargo); trava de deploy por "igreja no ar".
 5. Culto 20/12: validar e-mail em pt, aviso de silêncio no microfone, PDF em inglês, tela "ainda não começou".
 
+
+## 34. VOZ DO CELULAR (17/12/2026) — implementado na dev, NÃO commitado, NÃO em main
+
+**O que é:** cada idioma da igreja é "voz de IA" (padrão, como sempre) ou "voz do celular": o servidor manda só a legenda e o aparelho do ouvinte lê (`speechSynthesis`). As duas convivem no mesmo culto. **O operador escolhe** na tela de transmissão, antes de entrar no ar (e o admin também em Painel → Idiomas); padrão = voz de IA (decisão do Johnny). Idioma já aberto segue com a voz com que começou.
+
+**Custo medido:** escuta ~US$0,20/h por igreja (paga uma vez) + ~US$0,08/h por idioma, contra ~US$3/h por idioma da voz de IA. Não gasta horas do plano (grava 0 min em `service_languages`, custo real em `service_costs`) e não conta no limite de idiomas.
+
+**Caminho:** `pausas.js` corta a fala nas pausas (3–12 s) → `transcritor.js` transcreve com `gemini-transcribe-1` (~0,5 s; reserva `gemini-3.5-flash-lite`), um por igreja → `text-bridge.js` traduz com `gemini-3.5-flash-lite` (~0,6 s; reserva `gemini-3.1-flash-lite`), uma por idioma, mesma interface da `TranslationBridge` → legenda pelos tópicos de sempre → `site/src/lib/phone-voice.ts` fala.
+**Não usar** o texto provisório do `gemini-transcribe-live-1`: inventa frases ("Okay, let's look at the code"); e cortar a sessão ao vivo na mão perde trechos. Testado com 12 min do sermão de 25/10.
+
+**Banco:** migration 0021 (função `set_phone_voice`: operador muda só a voz). Migration 0020 APLICADA em produção (só acrescenta: coluna `church_languages.phone_voice` = false + função `church_phone_voice`). Nenhuma igreja ligada.
+**Teste local sem banco:** `PHONE_VOICE_LANGS=es,fr` no ambiente da API.
+
+**Limites:** com a tela bloqueada o celular para de falar (a página mantém a tela acesa); qualidade e existência da voz dependem do aparelho (sem voz → aviso + só legenda). **Falta testar:** iPhone e Android reais; culto real; PDF do sermão gerado só com voz do celular.

@@ -21,7 +21,7 @@ type Tab = 'overview' | 'churches' | 'costs';
 type ChurchRow = Church & {
   created_at: string;
   memberships: { role: string; profiles: { email: string; full_name: string | null } | null }[];
-  church_languages: { lang_code: string; enabled: boolean; blocked_by_platform: boolean }[];
+  church_languages: { lang_code: string; enabled: boolean; blocked_by_platform: boolean; phone_voice: boolean }[];
 };
 type ServiceRow = {
   id: number; church_id: number; started_at: string; ended_at: string | null;
@@ -77,7 +77,7 @@ function usePlatformData() {
     setErr(null);
     const since = new Date(); since.setMonth(since.getMonth() - 12); since.setDate(1);
     const [c, s, g, p, hp, st] = await Promise.all([
-      supabase.from('churches').select('*, memberships(role, profiles(email, full_name)), church_languages(lang_code, enabled, blocked_by_platform)').order('created_at', { ascending: false }),
+      supabase.from('churches').select('*, memberships(role, profiles(email, full_name)), church_languages(lang_code, enabled, blocked_by_platform, phone_voice)').order('created_at', { ascending: false }),
       supabase.from('services').select('id, church_id, started_at, ended_at, service_languages(lang_code, minutes, peak_listeners), service_costs(lang_code, cost_usd)').gte('started_at', since.toISOString()).order('started_at', { ascending: false }),
       supabase.from('platform_grants').select('id, church_id, days, until_at, note, created_at').order('created_at', { ascending: false }).limit(200),
       supabase.from('payments').select('id, church_id, provider, amount_cents, currency, paid_at').gte('paid_at', since.toISOString()).order('paid_at', { ascending: false }),
@@ -495,7 +495,7 @@ function ChurchDetail({ church, grants, packs, reload }: { church: ChurchRow; gr
           {church.no_expiry ? t('ne.on') : t('ne.off')}
         </button>
 
-        <p className="mt-5 text-xs font-medium text-muted">{t('pf.langs')} · {enabled.length}/{languageLimit(church)}</p>
+        <p className="mt-5 text-xs font-medium text-muted">{t('pf.langs')} · {enabled.filter(l => !l.phone_voice).length}/{languageLimit(church)}</p>
         <p className="mt-1 text-[11px] text-muted">{t('pf.langsHint')}</p>
         <div className="mt-2 flex flex-wrap gap-2">
           {LANGUAGE_CATALOG.filter(l => l.code !== church.speaker_lang).map(l => {

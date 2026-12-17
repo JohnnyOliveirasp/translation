@@ -31,6 +31,31 @@ export async function churchPublic(slug) {
   };
 }
 
+/** Idiomas desta igreja em que quem fala é o CELULAR do ouvinte (0020), em vez da voz de IA.
+ *  Cache de 15 s (o painel muda e vale no próximo ouvinte). Banco falhou / função não existe → vale o
+ *  último valor conhecido; sem nenhum, lista vazia = tudo com voz de IA, como sempre foi.
+ *  PHONE_VOICE_LANGS=es,fr força a lista no teste local. */
+const vozCelularCache = new Map();
+/** Entrou no ar: relê do banco — o operador pode ter trocado a voz segundos antes. */
+export const esquecerVozCelular = slug => vozCelularCache.delete(String(slug || '').toLowerCase());
+export async function idiomasVozCelular(slug) {
+  if (process.env.PHONE_VOICE_LANGS) return process.env.PHONE_VOICE_LANGS.split(',').map(s => s.trim()).filter(Boolean);
+  const s = String(slug || '').toLowerCase();
+  const c = vozCelularCache.get(s);
+  if (c && Date.now() - c.em < 15000) return c.lista;
+  let lista = c?.lista ?? [];
+  try {
+    const r = await fetch(`${SUPA_URL}/rest/v1/rpc/church_phone_voice`, {
+      method: 'POST', signal: AbortSignal.timeout(3000),
+      headers: { apikey: ANON, Authorization: `Bearer ${ANON}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_slug: s }),
+    });
+    if (r.ok) { const v = await r.json(); if (Array.isArray(v)) lista = v; }
+  } catch {}
+  vozCelularCache.set(s, { em: Date.now(), lista });
+  return lista;
+}
+
 /** Logo da igreja (bytes do bucket público `logos`) para o cabeçalho do PDF do sermão. */
 export async function churchLogo(slug) {
   const church = await churchPublic(slug);

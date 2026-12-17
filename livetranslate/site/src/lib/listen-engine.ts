@@ -10,6 +10,8 @@
  *  - `release` ao sair, para a ponte cair quando ninguém mais escuta;
  *  - wake lock enquanto ouve.
  */
+import { PhoneVoice } from './phone-voice';
+
 type LK = any;
 const VENDOR = '/vendor';
 let lkPromise: Promise<LK> | null = null;
@@ -42,6 +44,10 @@ export type ListenEvents = {
   onPrecisaToque?: (v: boolean) => void;
   onErro?: (msg: string) => void;
   onAoVivo?: (aoVivo: boolean) => void;
+  /** true = neste idioma quem fala é o próprio celular, lendo a legenda (0020) */
+  onVozCelular?: (v: boolean) => void;
+  /** o aparelho não tem voz instalada neste idioma: fica só a legenda */
+  onSemVoz?: (v: boolean) => void;
 };
 
 /** id estável deste ouvinte (sobrevive a recarregar a página) */
@@ -62,6 +68,8 @@ export class ListenEngine {
   private pausadoManual = false;
   private esperando: string | null = null;     // idioma escolhido esperando a transmissão começar
   private semAoVivoDesde: number | null = null;
+  private celular: PhoneVoice | null = null;
+  private idiomasCelular: string[] = [];       // vem no pulso, antes da escolha do idioma
 
   constructor(private slug: string, private audio: HTMLAudioElement | null, private ev: ListenEvents = {},
               opts: { id?: string; semAudio?: boolean } = {}) {
@@ -84,6 +92,7 @@ export class ListenEngine {
         if (!r.ok) return;
         const d = await r.json();
         this.ev.onMutado?.(!!d.muted);
+        if (Array.isArray(d.vozCelular)) this.idiomasCelular = d.vozCelular;
         this.acompanharTransmissao(d.live !== false);   // API antiga não manda `live`: trata como no ar
       } catch { /* sinal de vida é best-effort */ }
     };
@@ -120,6 +129,8 @@ export class ListenEngine {
 
   async ouvir(lang: string) {
     this.lang = lang;
+    // antes do primeiro await: ainda estamos dentro do toque, que o iPhone exige para falar
+    if (!this.semAudio && this.idiomasCelular.includes(lang)) PhoneVoice.destravar();
     this.ev.onEstado?.('conectando');
 
     const pedido = await fetch('/api/translate', {
@@ -134,6 +145,14 @@ export class ListenEngine {
       return;
     }
     if (!pedido.ok) throw new Error((await pedido.json().catch(() => ({}))).error || 'could not start translation');
+
+    const { vozCelular } = await pedido.json().catch(() => ({ vozCelular: false }));
+    this.celular?.calar();
+    this.celular = vozCelular && !this.semAudio ? new PhoneVoice(lang, this.ev) : null;
+    const soDados = this.semAudio || !!this.celular;   // não há voz do servidor para assinar
+    this.ev.onVozCelular?.(!!this.celular);
+    this.celular?.verificar();
+    if (this.celular && this.pausadoManual) this.celular.pausar(true);
 
     const rt = await fetch('/api/token', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -163,14 +182,14 @@ export class ListenEngine {
         const msg = JSON.parse(new TextDecoder().decode(payload));
         if (msg.lang !== this.lang) return;
         if (topic === 'louvor') this.ev.onLetra?.({ original: msg.original, traduzido: msg.traduzido });
-        else if (msg.text) this.ev.onLegenda?.(msg.text);
+        else if (msg.text) { this.ev.onLegenda?.(msg.text); this.celular?.falar(msg.text); }
       } catch { /* mensagem malformada é ignorada */ }
     });
     room.on(LK.RoomEvent.Reconnecting, () => this.ev.onEstado?.('reconectando'));
     room.on(LK.RoomEvent.Reconnected, () => this.ev.onEstado?.('ouvindo'));
 
     // telão: não assina a voz (só dados) — não gasta banda com áudio que ninguém ouve
-    await room.connect(url, token, { autoSubscribe: !this.semAudio });
+    await room.connect(url, token, { autoSubscribe: !soDados });
 
     // a track pode já existir antes do listener entrar
     for (const p of room.remoteParticipants.values()) {
@@ -180,10 +199,11 @@ export class ListenEngine {
       }
     }
 
-    if (!this.semAudio) {
+    if (!soDados) {
       this.vigiarAudio();
       this.pedirWakeLock();
     } else {
+      if (this.celular) this.manterTelaAcesa();
       // sem track de áudio para "ligar": conectado à sala já é estar ouvindo (a legenda chega por dados)
       this.ev.onEstado?.('ouvindo');
     }
@@ -206,12 +226,24 @@ export class ListenEngine {
   }
   garantirAgora: () => void = () => {};
 
+  /** Tela apagada = o celular para de ler. O wake lock cai quando a pessoa troca de app; pede de novo na volta. */
+  private manterTelaAcesa() {
+    this.pedirWakeLock();
+    this.timers.push(window.setInterval(() => {
+      if (document.visibilityState === 'visible' && (!this.wake || this.wake.released)) this.pedirWakeLock();
+    }, 3000));
+  }
+
   private async pedirWakeLock() {
     try { this.wake = await (navigator as any).wakeLock?.request('screen'); } catch { /* opcional */ }
   }
 
+  /** A pessoa escolheu um idioma agora: começa tocando, mesmo que tivesse pausado o anterior. */
+  novaEscolha() { this.pausadoManual = false; }
+
   pausar(v: boolean) {
     this.pausadoManual = v;
+    if (this.celular) { this.celular.pausar(v); if (!v) this.ev.onPrecisaToque?.(false); return; }
     if (!this.audio) return;
     if (v) this.audio.pause();
     else this.audio.play().catch(() => this.ev.onPrecisaToque?.(true));
@@ -219,6 +251,7 @@ export class ListenEngine {
 
   async sair() {
     this.esperando = null; this.semAoVivoDesde = null;
+    this.celular?.calar(); this.celular = null;
     if (this.lang) {
       fetch('/api/translate', {
         method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },

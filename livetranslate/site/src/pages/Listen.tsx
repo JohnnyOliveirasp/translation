@@ -5,7 +5,7 @@ import ChurchLogo from '../components/ChurchLogo';
 import { LANGUAGE_CATALOG } from '../lib/languages';
 import { ListenEngine, AVISO_LOUVOR, type Estado } from '../lib/listen-engine';
 import { useLang } from '../i18n';
-import { listenerStrings, RTL_LANGS } from '../i18n/listener';
+import { listenerStrings, phoneVoiceStrings, RTL_LANGS } from '../i18n/listener';
 
 /**
  * Página do ouvinte — uma por igreja: livetranslate.church/{slug}.
@@ -23,6 +23,8 @@ export default function Listen({ slug }: { slug: string }) {
   const [lang, setLang] = useState<string | null>(null);
   const [mutado, setMutado] = useState(false);
   const [pausado, setPausado] = useState(false);
+  const [vozCelular, setVozCelular] = useState(false);   // o próprio aparelho lê a legenda (0020)
+  const [semVoz, setSemVoz] = useState(false);
   const [precisaToque, setPrecisaToque] = useState(false);
   const [paragrafos, setParagrafos] = useState<string[]>([]);
   const [letra, setLetra] = useState<{ original: string; traduzido: string }>({ original: '', traduzido: '' });
@@ -66,6 +68,8 @@ export default function Listen({ slug }: { slug: string }) {
       // falha ao conectar sozinho (depois de esperar a transmissão): volta para a escolha com o erro
       onErro: msg => { setErro(msg); setLang(null); setEstado('inicio'); },
       onPrecisaToque: setPrecisaToque,
+      onVozCelular: setVozCelular,
+      onSemVoz: setSemVoz,
       onLetra: parte => setLetra(prev => ({
         original: (prev.original + (parte.original ?? '')).slice(-400),
         traduzido: (prev.traduzido + (parte.traduzido ?? '')).slice(-400),
@@ -93,7 +97,8 @@ export default function Listen({ slug }: { slug: string }) {
   }, [paragrafos]);
 
   async function escolher(code: string) {
-    setErro(null); setLang(code); setParagrafos([]);
+    engineRef.current?.novaEscolha(); setPausado(false);
+    setErro(null); setLang(code); setParagrafos([]); setVozCelular(false); setSemVoz(false); setPrecisaToque(false);
     try { await engineRef.current?.ouvir(code); }
     catch (e) { setErro(e instanceof Error ? e.message : String(e)); setLang(null); setEstado('inicio'); }
   }
@@ -208,7 +213,11 @@ export default function Listen({ slug }: { slug: string }) {
               <p className="flex items-center justify-center gap-2 text-lg"><Volume2 className="h-5 w-5" /> {s.listening}</p>
             ))}
 
-            {precisaToque && (
+            {estado === 'ouvindo' && vozCelular && (
+              <p className="mt-3 text-sm text-muted" data-testid="voz-celular">{semVoz ? phoneVoiceStrings(lang).semVoz : phoneVoiceStrings(lang).dica}</p>
+            )}
+
+            {precisaToque && !semVoz && (
               <button onClick={() => { setPausado(false); engineRef.current?.pausar(false); }}
                 className="mt-5 w-full rounded-full bg-ink px-6 py-4 text-sm text-white">
                 {s.tapSound}
