@@ -87,7 +87,7 @@ export async function POST(req) {
       metadata: { church_id: String(igreja.id), slug: igreja.slug, plan },
     };
     // Brasil: Pix Automático na mensalidade (18/12). A igreja autoriza no banco um TETO mensal; usamos o preço
-    // do maior plano para a troca de plano não estourar o teto. Precisa da API 2026-04-22.dahlia só nesta chamada.
+    // do maior plano para a troca de plano não estourar o teto (amount_type não é aceito em mode=subscription). Precisa da API 2026-04-22.dahlia só nesta chamada.
     // Se o Stripe recusar o Pix por qualquer motivo, a sessão sai sem ele (cartão continua funcionando).
     let sessao;
     if (moeda === 'brl') {
@@ -96,7 +96,7 @@ export async function POST(req) {
       try {
         sessao = await stripe(conta, 'POST', 'checkout/sessions', {
           ...corpo,
-          payment_method_options: { pix: { mandate_options: { amount: teto, amount_type: 'maximum', payment_schedule: 'monthly' } } },
+          payment_method_options: { pix: { mandate_options: { amount: teto, payment_schedule: 'monthly' } } },
         }, { version: PIX_API_VERSION });
       } catch (e) {
         if (!(e instanceof StripeError) || e.status >= 500) throw e;
