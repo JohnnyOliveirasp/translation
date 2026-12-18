@@ -18,8 +18,26 @@ function env(conta, sufixo) { return process.env[`STRIPE_${conta.toUpperCase()}_
 export const chave = conta => env(conta, 'SECRET_KEY');
 export const webhookSecret = conta => env(conta, 'WEBHOOK_SECRET');
 export const portalConfig = conta => env(conta, 'PORTAL_CONFIG');
-/** price_… do plano na conta; null = preço ainda não definido (caso do BRL até o Johnny fechar os valores). */
-export const priceId = (conta, plan) => env(conta, `PRICE_${String(plan).toUpperCase()}`);
+/** Planos que se assinam pelo checkout (0022, 18/12: preço por idioma). */
+export const PLANOS_VENDA = ['l2', 'l3', 'l4', 'l5', 'unlimited'];
+export const lookupKey = (conta, plan) => `lt_${plan}_${moedaDaConta(conta)}_month`;
+
+/**
+ * price_… do plano na conta. Procura pelo lookup_key no Stripe (criado por scripts/stripe-setup.mjs),
+ * com cache de 10 min; o env STRIPE_<CONTA>_PRICE_<PLANO> vale como atalho. null = preço não existe.
+ */
+const priceCache = new Map();
+export async function priceId(conta, plan) {
+  const doEnv = env(conta, `PRICE_${String(plan).toUpperCase()}`);
+  if (doEnv) return doEnv;
+  const k = lookupKey(conta, plan);
+  const c = priceCache.get(k);
+  if (c && Date.now() - c.em < 10 * 60 * 1000) return c.id;
+  const r = await stripe(conta, 'GET', `prices?lookup_keys[]=${encodeURIComponent(k)}&active=true&limit=1`);
+  const id = r.data?.[0]?.id || null;
+  priceCache.set(k, { id, em: Date.now() });
+  return id;
+}
 export const contaConfigurada = conta => !!(chave(conta) && webhookSecret(conta));
 
 /** Corpo application/x-www-form-urlencoded no formato aninhado do Stripe (a[b][c]=x, lista[]=y). */
@@ -86,6 +104,6 @@ export function statusDaIgreja(subStatus) {
 
 /** plano a partir do price (lookup_key `lt_<plano>_<moeda>_month` ou metadata.lt_plan). */
 export function planoDoPrice(price) {
-  const m = /^lt_(starter|growth|congregation)_/.exec(price?.lookup_key || '');
+  const m = /^lt_(starter|growth|congregation|l[2-5]|unlimited)_/.exec(price?.lookup_key || '');
   return m?.[1] || price?.metadata?.lt_plan || null;
 }

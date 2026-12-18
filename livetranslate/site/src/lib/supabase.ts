@@ -11,7 +11,7 @@ export const supabase = createClient(url, key, {
 
 export type Church = {
   id: number; slug: string; name: string; logo_path: string | null; logo_is_light: boolean; speaker_lang: string;
-  plan: 'starter' | 'growth' | 'congregation'; status: 'trial' | 'active' | 'past_due' | 'canceled';
+  plan: 'starter' | 'growth' | 'congregation' | 'l2' | 'l3' | 'l4' | 'l5' | 'unlimited'; status: 'trial' | 'active' | 'past_due' | 'canceled';
   trial_ends_at: string | null; sermon_recipients: string[]; livekit_room: string;
   country: string | null; billing_currency: 'usd' | 'brl';   // 0009: moeda decidida pelo país
   no_expiry?: boolean;     // 0019: "não expira" — só o admin da plataforma liga

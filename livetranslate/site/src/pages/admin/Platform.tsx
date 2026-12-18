@@ -5,6 +5,7 @@ import { useAuth } from '../../lib/auth';
 import { useLang } from '../../i18n';
 import { useRouter } from '../../router';
 import { langLabel, LANGUAGE_CATALOG, PLAN_LIMITS, languageLimit } from '../../lib/languages';
+import { TIER_IDS, TIER_DEFAULTS, mergeTiers, planName, capHours, type Tiers } from '../../lib/plans';
 import { ErrorMsg } from '../auth/ui';
 import Shell, { PageHead, type NavItem } from './Shell';
 
@@ -33,7 +34,8 @@ type Settings = {
   fixed_costs_usd_month: Record<string, number>;
   usd_brl: number;
   plan_prices: Record<string, { usd: number | null; brl: number | null }>;
-  plan_hours: Record<string, number | null>;                                   // teto de horas-idioma/mês (null = sem teto)
+  plan_hours: Record<string, number | null>;                                   // teto dos planos ANTIGOS (null = sem teto)
+  plan_tiers: Tiers;                                                           // 0022: planos por idioma (preço + horas por moeda)
   hour_pack: { hours: number; usd: number | null; brl: number | null; valid_months: number };
   overage_tolerance: number;
 };
@@ -49,7 +51,8 @@ const DEFAULTS: Settings = {
   usd_brl: 5.5,
   plan_prices: { starter: { usd: 7990, brl: null }, growth: { usd: 13900, brl: null } },
   plan_hours: { starter: 12, growth: 30, congregation: null },
-  hour_pack: { hours: 10, usd: 3900, brl: 19900, valid_months: 3 },
+  plan_tiers: TIER_DEFAULTS,
+  hour_pack: { hours: 10, usd: 4900, brl: 27900, valid_months: 3 },
   overage_tolerance: 0.2,
 };
 
@@ -98,6 +101,7 @@ function usePlatformData() {
       else if (r.key === 'usd_brl') merged.usd_brl = Number(r.value) || DEFAULTS.usd_brl;
       else if (r.key === 'fixed_costs_usd_month') merged.fixed_costs_usd_month = { ...DEFAULTS.fixed_costs_usd_month, ...(r.value as Record<string, number>) };
       else if (r.key === 'plan_prices') merged.plan_prices = { ...DEFAULTS.plan_prices, ...(r.value as Settings['plan_prices']) };
+      else if (r.key === 'plan_tiers') merged.plan_tiers = mergeTiers(r.value);
       else if (r.key === 'plan_hours') merged.plan_hours = { ...DEFAULTS.plan_hours, ...(r.value as Settings['plan_hours']) };
       else if (r.key === 'hour_pack') merged.hour_pack = { ...DEFAULTS.hour_pack, ...(r.value as Settings['hour_pack']) };
       else if (r.key === 'overage_tolerance') merged.overage_tolerance = Number(r.value) >= 0 ? Number(r.value) : DEFAULTS.overage_tolerance;
@@ -311,7 +315,7 @@ function Bars({ data, labelIn, labelOut, fmt, month }: {
 
 /* ── Igrejas ─────────────────────────────────────────────────────────────── */
 function Churches({ churches, services, grants, packs, settings, reload }: Data) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const f = useFmt();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<number | null>(null);
@@ -344,7 +348,7 @@ function Churches({ churches, services, grants, packs, settings, reload }: Data)
                 const last = mine[0]?.started_at ?? null;
                 const cost = sum(mine.filter(s => monthKey(s.started_at) === thisMonth).map(serviceCost));
                 const hoursUsed = sum(mine.filter(s => monthKey(s.started_at) === thisMonth).map(serviceMinutes)) / 60;
-                const cap = settings.plan_hours[c.plan] ?? null;
+                const cap = capHours(c.plan, c.billing_currency, settings.plan_tiers, settings.plan_hours);
                 const packsLeft = sum(packs.filter(p => p.church_id === c.id && new Date(p.expires_at) > new Date()).map(p => Math.max(0, p.hours - p.hours_used)));
                 const over = cap !== null && hoursUsed >= cap;
                 const ends = c.trial_ends_at ? new Date(c.trial_ends_at) : null;
@@ -356,7 +360,7 @@ function Churches({ churches, services, grants, packs, settings, reload }: Data)
                       <td className="px-4 py-3"><p className="font-medium text-ink">{c.name}</p><p className="text-[11px] text-muted">/{c.slug} · {t('pf.signedUp')} {f.date(c.created_at)}</p></td>
                       <td className="px-4 py-3"><p>{admin?.email ?? '—'}</p>{admin?.full_name && <p className="text-[11px] text-muted">{admin.full_name}</p>}</td>
                       <td className="px-4 py-3">{f.country(c.country)} <span className="text-[11px] uppercase text-muted">{c.billing_currency}</span></td>
-                      <td className="px-4 py-3 capitalize">{c.plan}</td>
+                      <td className="px-4 py-3">{planName(c.plan, lang)}</td>
                       <td className="px-4 py-3"><StatusPill status={c.status} label={t('pf.status.' + c.status)} /></td>
                       <td className="px-4 py-3">{c.no_expiry ? <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700">{t('ne.col')}</span> : <>{f.date(c.trial_ends_at)}{days !== null && c.status !== 'active' && (
                         <p className={`text-[11px] ${days <= 7 ? 'text-red-600' : 'text-muted'}`}>{days > 0 ? t('pf.daysLeft').replace('{n}', String(days)) : t('pf.expired')}</p>
@@ -392,7 +396,7 @@ function StatusPill({ status, label }: { status: string; label: string }) {
 }
 
 function ChurchDetail({ church, grants, packs, reload }: { church: ChurchRow; grants: Grant[]; packs: Pack[]; reload: () => Promise<void> }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const f = useFmt();
   const [days, setDays] = useState('30');
   const [note, setNote] = useState('');
@@ -476,7 +480,7 @@ function ChurchDetail({ church, grants, packs, reload }: { church: ChurchRow; gr
           <label className="block">
             <span className="block text-xs font-medium text-muted">{t('pf.plan')}</span>
             <select value={church.plan} onChange={e => setPlan(e.target.value)} className="mt-2 rounded-xl border border-black/10 bg-white px-3 py-2 text-sm capitalize">
-              {['starter', 'growth', 'congregation'].map(p => <option key={p} value={p}>{p}</option>)}
+              {[...TIER_IDS, 'congregation', ...(['starter', 'growth'].includes(church.plan) ? [church.plan] : [])].map(p => <option key={p} value={p}>{planName(p, lang)}</option>)}
             </select>
           </label>
           <form onSubmit={saveLimit} className="flex items-end gap-2">
@@ -580,18 +584,20 @@ function ChurchDetail({ church, grants, packs, reload }: { church: ChurchRow; gr
 
 /* ── Custos e preços ─────────────────────────────────────────────────────── */
 function Costs({ settings, reload }: { settings: Settings; reload: () => Promise<void> }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [rate, setRate] = useState(String(settings.cost_per_lang_minute_usd));
   const [fixed, setFixed] = useState<Record<string, string>>(Object.fromEntries(FIXED_KEYS.map(k => [k, String(settings.fixed_costs_usd_month[k] ?? 0)])));
   const [usdBrl, setUsdBrl] = useState(String(settings.usd_brl));
-  const [prices, setPrices] = useState<Record<string, { usd: string; brl: string }>>({
-    starter: { usd: String(settings.plan_prices.starter?.usd ?? ''), brl: String(settings.plan_prices.starter?.brl ?? '') },
-    growth: { usd: String(settings.plan_prices.growth?.usd ?? ''), brl: String(settings.plan_prices.growth?.brl ?? '') },
-  });
+  type TierForm = { usd: string; brl: string; hUsd: string; hBrl: string };
+  const str = (v: number | null | undefined) => v == null ? '' : String(v);
+  const [tiers, setTiers] = useState<Record<string, TierForm>>(Object.fromEntries(TIER_IDS.map(id => {
+    const x = settings.plan_tiers[id];
+    return [id, { usd: str(x.usd), brl: str(x.brl), hUsd: str(x.hours.usd), hBrl: str(x.hours.brl) }];
+  })));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [planHours, setPlanHours] = useState({ starter: String(settings.plan_hours.starter ?? ''), growth: String(settings.plan_hours.growth ?? ''), congregation: String(settings.plan_hours.congregation ?? '') });
+  const [congHours, setCongHours] = useState(str(settings.plan_hours.congregation));
   const [pack, setPack] = useState({ hours: String(settings.hour_pack.hours), usd: String(settings.hour_pack.usd ?? ''), brl: String(settings.hour_pack.brl ?? ''), valid_months: String(settings.hour_pack.valid_months) });
   const [tol, setTol] = useState(String(Math.round(settings.overage_tolerance * 100)));
 
@@ -602,8 +608,12 @@ function Costs({ settings, reload }: { settings: Settings; reload: () => Promise
       { key: 'cost_per_lang_minute_usd', value: Number(rate) || 0 },
       { key: 'fixed_costs_usd_month', value: Object.fromEntries(FIXED_KEYS.map(k => [k, Number(fixed[k]) || 0])) },
       { key: 'usd_brl', value: Number(usdBrl) || 0 },
-      { key: 'plan_prices', value: { starter: { usd: cents(prices.starter.usd), brl: cents(prices.starter.brl) }, growth: { usd: cents(prices.growth.usd), brl: cents(prices.growth.brl) } } },
-      { key: 'plan_hours', value: { starter: planHours.starter.trim() === '' ? null : Number(planHours.starter), growth: planHours.growth.trim() === '' ? null : Number(planHours.growth), congregation: planHours.congregation.trim() === '' ? null : Number(planHours.congregation) } },
+      { key: 'plan_tiers', value: Object.fromEntries(TIER_IDS.map(id => [id, {
+          langs: settings.plan_tiers[id].langs, usd: cents(tiers[id].usd), brl: cents(tiers[id].brl),
+          hours: { usd: cents(tiers[id].hUsd), brl: cents(tiers[id].hBrl) },
+        }])) },
+      // planos antigos (starter/growth) ficam como estão; aqui só o teto do Congregation
+      { key: 'plan_hours', value: { ...settings.plan_hours, congregation: cents(congHours) } },
       { key: 'hour_pack', value: { hours: Number(pack.hours) || 10, usd: cents(pack.usd), brl: cents(pack.brl), valid_months: Number(pack.valid_months) || 3 } },
       { key: 'overage_tolerance', value: Math.max(0, Number(tol) || 0) / 100 },
     ];
@@ -640,18 +650,27 @@ function Costs({ settings, reload }: { settings: Settings; reload: () => Promise
       <section className="rounded-2xl border border-black/[0.08] bg-white p-6">
         <p className="text-xs font-medium text-muted">{t('pf.prices')}</p>
         <p className="mt-1 text-[11px] text-muted">{t('pf.pricesHint')}</p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          {(['starter', 'growth'] as const).map(p => (
-            <div key={p} className="rounded-xl bg-black/[0.03] p-3">
-              <p className="text-xs font-medium capitalize text-ink">{p}</p>
-              <label className="mt-2 block text-[11px] text-muted">USD
-                <input type="number" min="0" value={prices[p].usd} onChange={e => setPrices({ ...prices, [p]: { ...prices[p], usd: e.target.value } })} className={input} />
-              </label>
-              <label className="mt-2 block text-[11px] text-muted">BRL
-                <input type="number" min="0" value={prices[p].brl} onChange={e => setPrices({ ...prices, [p]: { ...prices[p], brl: e.target.value } })} className={input} />
-              </label>
-            </div>
-          ))}
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full text-[11px] text-muted" data-testid="pf-tiers">
+            <thead><tr className="text-left">
+              <th className="py-1 pr-2 font-medium" />
+              <th className="py-1 pr-2 font-medium">{t('pf.tierPrice')} USD</th><th className="py-1 pr-2 font-medium">{t('pf.tierHours')} USD</th>
+              <th className="py-1 pr-2 font-medium">{t('pf.tierPrice')} BRL</th><th className="py-1 font-medium">{t('pf.tierHours')} BRL</th>
+            </tr></thead>
+            <tbody>
+              {TIER_IDS.map(id => (
+                <tr key={id}>
+                  <td className="py-1 pr-2 text-xs font-medium text-ink">{planName(id, lang)}</td>
+                  {(['usd', 'hUsd', 'brl', 'hBrl'] as const).map(k => (
+                    <td key={k} className="py-1 pr-2">
+                      <input type="number" min="0" value={tiers[id][k]} placeholder={k.startsWith('h') ? '∞' : ''}
+                        onChange={e => setTiers({ ...tiers, [id]: { ...tiers[id], [k]: e.target.value } })} className={input} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
         <label className="mt-4 block text-[11px] text-muted">{t('pf.usdBrl')}
           <input type="number" step="0.01" min="0" value={usdBrl} onChange={e => setUsdBrl(e.target.value)} className={`${input} max-w-[10rem]`} />
@@ -661,13 +680,9 @@ function Costs({ settings, reload }: { settings: Settings; reload: () => Promise
       <section className="rounded-2xl border border-black/[0.08] bg-white p-6">
         <p className="text-xs font-medium text-muted">{t('pf.capTitle')}</p>
         <p className="mt-1 text-[11px] text-muted">{t('pf.capHint')}</p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-3">
-          {(['starter', 'growth', 'congregation'] as const).map(p => (
-            <label key={p} className="block text-[11px] capitalize text-muted">{p}
-              <input type="number" min="0" step="1" value={planHours[p]} onChange={e => setPlanHours({ ...planHours, [p]: e.target.value })} placeholder="∞" className={input} />
-            </label>
-          ))}
-        </div>
+        <label className="mt-3 block text-[11px] text-muted">{t('pf.congHours')}
+          <input type="number" min="0" step="1" value={congHours} onChange={e => setCongHours(e.target.value)} placeholder="∞" className={`${input} max-w-[10rem]`} />
+        </label>
         <label className="mt-4 block text-[11px] text-muted">{t('pf.tolerance')}
           <input type="number" min="0" max="100" step="5" value={tol} onChange={e => setTol(e.target.value)} className={`${input} max-w-[8rem]`} />
         </label>
