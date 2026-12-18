@@ -30,7 +30,7 @@ const PLANOS = {
   l5: { nome: 'LiveTranslate — 5 languages', desc: 'Live sermon translation in 5 languages, unlimited listeners, every feature included.' },
   unlimited: { nome: 'LiveTranslate — Unlimited languages', desc: 'Live sermon translation in unlimited languages, unlimited listeners, every feature included.' },
 };
-const EVENTOS = ['checkout.session.completed', 'customer.subscription.created', 'customer.subscription.updated',
+const EVENTOS = ['checkout.session.completed', 'checkout.session.async_payment_succeeded', 'checkout.session.async_payment_failed', 'customer.subscription.created', 'customer.subscription.updated',
   'customer.subscription.deleted', 'invoice.paid', 'invoice.payment_failed'];
 
 function num(v) { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.round(n) : null; }
@@ -129,7 +129,11 @@ for (const conta of CONTAS) {
   const hooks = (await api('GET', 'webhook_endpoints?limit=100')).data.filter(w => w.url === url);
   const jaTemSegredo = !!process.env[`STRIPE_${conta.tag}_WEBHOOK_SECRET`];
   if (hooks.length && jaTemSegredo) {
-    console.log(`[${conta.tag}] webhook já existe: ${hooks[0].id}`);
+    const faltam = EVENTOS.filter(e => !hooks[0].enabled_events.includes(e) && !hooks[0].enabled_events.includes('*'));
+    if (faltam.length) {
+      await api('POST', `webhook_endpoints/${hooks[0].id}`, { enabled_events: EVENTOS });
+      console.log(`[${conta.tag}] webhook ${hooks[0].id}: eventos novos ${faltam.join(', ')}`);
+    } else console.log(`[${conta.tag}] webhook já existe: ${hooks[0].id}`);
   } else {
     // sem o segredo em mãos o endpoint não serve (o Stripe só mostra o segredo na criação) → recria
     for (const w of hooks) { await api('DELETE', `webhook_endpoints/${w.id}`); console.log(`[${conta.tag}] webhook antigo removido: ${w.id}`); }

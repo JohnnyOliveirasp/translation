@@ -8,6 +8,7 @@ import { stripe, StripeError, contaDaIgreja, priceId, contaConfigurada, moedaDaC
 import { configTeto } from '@/lib/usage';
 
 const json = (data, status = 200) => Response.json(data, { status });
+const PIX_API_VERSION = '2026-04-22.dahlia';
 const SITE = (process.env.PUBLIC_URL || 'https://livetranslate.church').replace(/\/$/, '');
 
 export async function POST(req) {
@@ -71,7 +72,7 @@ export async function POST(req) {
     const subscription_data = { metadata: { church_id: String(igreja.id), slug: igreja.slug, plan } };
     if (igreja.status === 'trial' && trialEnd > minimo) subscription_data.trial_end = trialEnd;
 
-    const sessao = await stripe(conta, 'POST', 'checkout/sessions', {
+    const corpo = {
       mode: 'subscription',
       customer,
       client_reference_id: String(igreja.id),
@@ -84,7 +85,25 @@ export async function POST(req) {
       success_url: `${SITE}/admin?church=${igreja.id}&billing=success`,
       cancel_url: `${SITE}/admin?church=${igreja.id}&billing=cancel`,
       metadata: { church_id: String(igreja.id), slug: igreja.slug, plan },
-    });
+    };
+    // Brasil: Pix Automático na mensalidade (18/12). A igreja autoriza no banco um TETO mensal; usamos o preço
+    // do maior plano para a troca de plano não estourar o teto. Precisa da API 2026-04-22.dahlia só nesta chamada.
+    // Se o Stripe recusar o Pix por qualquer motivo, a sessão sai sem ele (cartão continua funcionando).
+    let sessao;
+    if (moeda === 'brl') {
+      const tiers = (await configTeto()).plan_tiers || {};
+      const teto = Math.max(69900, ...Object.values(tiers).map(x => Number(x?.brl) || 0));
+      try {
+        sessao = await stripe(conta, 'POST', 'checkout/sessions', {
+          ...corpo,
+          payment_method_options: { pix: { mandate_options: { amount: teto, amount_type: 'maximum', payment_schedule: 'monthly' } } },
+        }, { version: PIX_API_VERSION });
+      } catch (e) {
+        if (!(e instanceof StripeError) || e.status >= 500) throw e;
+        console.warn(`[checkout ${slug}] sem Pix Automático: ${e.message}`);
+      }
+    }
+    if (!sessao) sessao = await stripe(conta, 'POST', 'checkout/sessions', corpo);
     return json({ url: sessao.url });
   } catch (e) {
     if (e instanceof StripeError) return json({ error: e.message, code: e.code }, e.status >= 500 ? 502 : e.status);

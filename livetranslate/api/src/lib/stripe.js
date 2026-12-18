@@ -56,8 +56,8 @@ export class StripeError extends Error {
   constructor(msg, status, code) { super(msg); this.status = status; this.code = code; }
 }
 
-/** Chamada à API do Stripe na conta indicada. `idem` = Idempotency-Key (criação de sessão/customer). */
-export async function stripe(conta, method, path, body, { idem } = {}) {
+/** Chamada à API do Stripe na conta indicada. `idem` = Idempotency-Key; `version` = Stripe-Version só desta chamada. */
+export async function stripe(conta, method, path, body, { idem, version } = {}) {
   const k = chave(conta);
   if (!k) throw new StripeError(`Stripe ${conta} não configurado`, 503, 'not_configured');
   const r = await fetch(`https://api.stripe.com/v1/${path}`, {
@@ -66,6 +66,7 @@ export async function stripe(conta, method, path, body, { idem } = {}) {
       Authorization: `Basic ${Buffer.from(k + ':').toString('base64')}`,
       'Content-Type': 'application/x-www-form-urlencoded',
       ...(idem ? { 'Idempotency-Key': idem } : {}),
+      ...(version ? { 'Stripe-Version': version } : {}),
     },
     body: body ? form(body) : undefined,
   });
