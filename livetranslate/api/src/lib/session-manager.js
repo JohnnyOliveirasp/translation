@@ -5,12 +5,18 @@
 // Idioma sem ouvinte cai após IDLE_TIMEOUT_SECONDS (custo zero).
 
 import { TranslationBridge, logSessao } from './translation-bridge.js';
+import { TextBridge } from './text-bridge.js';
+import { Transcritor } from './transcritor.js';
 import { agendarEnvioSermao, cancelarEnvio } from './sermon-mail.js';
 import { CATALOGO, ORADOR } from './languages.js';
 import { appendFileSync, mkdirSync } from 'node:fs';
-import { gerarSermao } from './sermon-pdf.js';
-import { churchLogo, churchPublic } from './tenant.js';
-import { churchIdBySlug, abrirCulto, fecharCulto, somarIdioma, tarifaPorMinuto, dbAdminConfigurado, fusoDaIgreja, diaNoFuso } from './db-admin.js';
+import { gerarSermao, anexarResumos } from './sermon-pdf.js';
+import { churchLogo, churchPublic, idiomasVozCelular } from './tenant.js';
+import { churchIdBySlug, abrirCulto, fecharCulto, somarIdioma, tarifaPorMinuto, dbAdminConfigurado, fusoDaIgreja, diaNoFuso, glossarioDaIgreja } from './db-admin.js';
+import { instrucaoDoGlossario } from './glossary.js';
+
+// Glossário (0018): relido do banco no máximo a cada 60 s por igreja.
+const GLOSSARIO_TTL_MS = 60 * 1000;
 import { podeAbrirIdioma, aposTrecho } from './usage.js';
 import { ligarAvisosDeTeste } from './trial-alerts.js';
 
@@ -37,6 +43,25 @@ class SessionManager {
   }
 
   key(churchId, lang) { return `${churchId}:${lang}`; }
+
+  /** Glossário da igreja (0018) para a instrução da sessão. Devolve o texto em cache na hora
+   *  (a sessão nunca espera o banco) e renova em segundo plano quando passou do TTL.
+   *  `aguardar` = primeira ponte da igreja: espera a leitura (até 3 s) para a 1ª sessão já sair com ele. */
+  async atualizarGlossario(c, { aguardar = false } = {}) {
+    const agora = Date.now();
+    if (c.glossarioEm && agora - c.glossarioEm < GLOSSARIO_TTL_MS) return;
+    if (!c.glossarioLendo) {
+      c.glossarioLendo = glossarioDaIgreja(c.slug)
+        .then(lista => {
+          const texto = instrucaoDoGlossario(lista);
+          if (texto !== c.glossario) logSessao(c.slug, `glossário: ${texto ? `${texto.split('\n').length - 3} termo(s)` : 'vazio'}`);
+          c.glossario = texto; c.glossarioEm = Date.now();
+        })
+        .catch(e => { c.glossarioEm = Date.now(); this.logCusto(c, `glossário não lido: ${e?.message ?? e}`); })
+        .finally(() => { c.glossarioLendo = null; });
+    }
+    if (aguardar) await Promise.race([c.glossarioLendo, new Promise(r => setTimeout(r, 3000))]);
+  }
 
   /** Garante UMA ponte gravando a fala do orador por igreja (base do PDF do sermão).
    *  Só escolhe ponte JÁ ABERTA (running=true). Bug de 01/11–08/11: era chamada antes do start(),
@@ -188,17 +213,21 @@ class SessionManager {
     }
     if (!e) {
       // teto de horas-idioma do plano (HANDOFF §24): sem horas e sem pacote → não abre idioma novo
+      // idioma com VOZ DO CELULAR (0020): não gasta horas de tradução, então o teto não vale para ele
+      const vozCelular = (await idiomasVozCelular(c.slug)).includes(lang);
       const numericId = await churchIdBySlug(c.slug).catch(() => null);
-      const teto = await podeAbrirIdioma(numericId);
+      const teto = vozCelular ? { ok: true } : await podeAbrirIdioma(numericId);
       if (!teto.ok) {
         this.logCusto(c, `BLOQUEADO ${lang}: horas do mês esgotadas (usadas=${teto.uso?.used?.toFixed(1)} teto=${teto.uso?.cap} pacote=${teto.uso?.packsLeft?.toFixed(1)})`);
         throw new Error('monthly translation hours used up — the church needs to add hours or upgrade its plan');
       }
-      const bridge = new TranslationBridge(lang, {
-        room: c.room,
-        speakerIdentity: `organizador-${c.slug}`,
-        tag: c.slug,
-      });
+      const bridge = vozCelular
+        ? new TextBridge(lang, { tag: c.slug, transcritor: this.transcritorDa(c) })
+        : new TranslationBridge(lang, {
+          room: c.room,
+          speakerIdentity: `organizador-${c.slug}`,
+          tag: c.slug,
+        });
       // A ponte NASCE sabendo se é louvor. Sem isto, quem escolhia um idioma com o louvor
       // já mutado ganhava uma ponte achando que era pregação até a próxima virada do
       // Worship Sense: ela falava a letra traduzida no fone e gravava a música no texto do
@@ -206,6 +235,8 @@ class SessionManager {
       bridge.worship = !!c.muted;
       bridge.gravar = !c.private;   // reunião privada: traduz, mas não escreve transcrição em disco
       bridge.diaDoCulto = () => this.diaDoCulto(church.id);
+      await this.atualizarGlossario(c, { aguardar: true });
+      bridge.instrucaoGlossario = () => { this.atualizarGlossario(c); return c.glossario ?? null; };
       e = { bridge, vazioDesde: null, startedAt: Date.now(), churchId: church.id, lang, pico: 0 };
       this.entries.set(k, e);
       // ponte nova = o culto está vivo: zera a "última queda". Culto #48 (CR, 07/12): a anotação
@@ -214,7 +245,7 @@ class SessionManager {
       c.ultimoTeardown = 0;
       c.eventStartedAt ??= Date.now();
       this.abrirCultoSeNecessario(c);   // sem await: a ponte não espera o banco
-      this.logCusto(c, `START ${lang}`);
+      this.logCusto(c, `START ${lang}${vozCelular ? ' (voz do celular)' : ''}`);
       try {
         // teto de 20s: partida travada não pode prender o ouvinte em "Connecting..."
         await Promise.race([
@@ -231,6 +262,22 @@ class SessionManager {
     }
     e.vazioDesde = null;
     return e;
+  }
+
+  /** A escuta única da igreja para os idiomas com voz do celular (criada na primeira ponte). */
+  transcritorDa(c) {
+    c.transcritor ??= new Transcritor({
+      room: c.room, speakerIdentity: `organizador-${c.slug}`, tag: c.slug,
+      aoVazio: t => { if (c.transcritor === t) c.transcritor = null; },
+    });
+    return c.transcritor;
+  }
+
+  /** Sinal de vida de quem está num idioma com voz do celular cuja ponte morreu: reabre sozinho
+   *  (esse ouvinte não assina áudio, então não perceberia a queda e não pediria de novo). */
+  reviver(church, lang) {
+    const e = this.entries.get(this.key(church.id, lang));
+    if (e?.bridge.vozCelular && e.bridge.running === false) this.request(church, lang).catch(() => {});
   }
 
   // PRESENÇA — cada ouvinte manda sinal de vida a cada poucos segundos (v1: contador
@@ -306,8 +353,10 @@ class SessionManager {
     try {
       const serviceId = c.serviceId ?? await this.abrirCultoSeNecessario(c);
       if (!serviceId) return;
-      const tarifa = await tarifaPorMinuto();
-      const min = Number(minutos), custo = min * tarifa;
+      // voz do celular: custo medido pelos tokens e ZERO minutos — as horas do plano são só da voz de IA
+      const celular = !!e.bridge.vozCelular;
+      const tarifa = celular ? 0 : await tarifaPorMinuto();
+      const min = celular ? 0 : Number(minutos), custo = celular ? e.bridge.custoUsd : min * tarifa;
       const st = e.bridge.stats || {};
       await somarIdioma(serviceId, e.lang, { minutos: min, pico: e.pico, custoUsd: custo, tokensIn: st.tokensIn ?? 0, tokensOut: st.tokensOut ?? 0, tarifa });
       this.logCusto(c, `DB culto #${serviceId} ${e.lang} +${min}min pico=${e.pico} custo≈$${custo.toFixed(3)} (tarifa ${tarifa}/min)`);
@@ -347,16 +396,18 @@ class SessionManager {
     }
   }
 
-  status(church) {
+  async status(church) {
     const c = this.igreja(church);
     // ouvintes veem o catálogo MENOS o idioma que está sendo falado
     const alvos = CATALOGO.filter(l => l.code !== c.sourceLang);
+    const vozCelular = await idiomasVozCelular(c.slug);
     return {
       church: { slug: c.slug, name: church.name ?? null },
       languages: alvos,
       catalogo: CATALOGO,
       sourceLang: c.sourceLang,
       muted: c.muted,
+      vozCelular,        // idiomas em que o próprio celular lê a legenda (0020)
       live: !!c.noAr,   // PC do broadcast no ar (a tela do ouvinte mostra "ainda não começou" / "terminou")
       active: alvos.map(({ code }) => {
         const e = this.entries.get(this.key(church.id, code));
@@ -364,6 +415,7 @@ class SessionManager {
           lang: code,
           listeners: this.contar(church.id, code),
           traduzindo: !!e,
+          vozCelular: !!e?.bridge.vozCelular,
           firstLatencyMs: e?.bridge.stats.firstLatencyMs ?? null,
           geminiReconnects: e?.bridge.stats.geminiReconnects ?? 0,
         };
@@ -401,6 +453,12 @@ class SessionManager {
       const logo = await churchLogo(c?.slug).catch(() => null);
       const feitos = await gerarSermao(c?.slug ?? String(churchId), nomeIgreja ?? c?.slug ?? '', dia, logo, c?.sourceLang);
       for (const f of feitos) this.logCusto(c ?? { slug: churchId }, `PDF ${f.lang} paginas=${f.paginas} palavras=${f.palavras} motor=${f.motor}${f.erro ? ` erro="${f.erro}"` : ''} -> ${f.arquivo}`);
+      // Fase 2: resumo + perguntas para a célula — refaz os PDFs em segundo plano (o e-mail espera)
+      if (feitos.length) {
+        const quem = c ?? { slug: churchId };
+        anexarResumos(c?.slug ?? String(churchId), nomeIgreja ?? c?.slug ?? '', dia, logo, c?.sourceLang, msg => this.logCusto(quem, msg))
+          .then(refeitos => { for (const f of refeitos) if (f.resumo) this.logCusto(quem, `PDF ${f.lang} COM RESUMO paginas=${f.paginas} motor=${f.motor} -> ${f.arquivo}`); });
+      }
       return feitos;
     } catch (e) {
       this.logCusto(c ?? { slug: churchId }, `PDF FALHOU: ${e?.message ?? e}`);

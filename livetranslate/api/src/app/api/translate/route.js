@@ -4,7 +4,7 @@
 
 import { manager } from '@/lib/session-manager';
 import { logSessao } from '@/lib/translation-bridge';
-import { churchPublic, requireMember, acessoVencido, RESPOSTA_VENCIDO } from '@/lib/tenant';
+import { churchPublic, esquecerVozCelular, requireMember, acessoVencido, RESPOSTA_VENCIDO } from '@/lib/tenant';
 import { agendarEnvioSermao, cancelarEnvio } from '@/lib/sermon-mail';
 
 const json = (data, status = 200) => Response.json(data, { status });
@@ -21,7 +21,7 @@ export async function GET(req) {
   if (!slug) return json({ error: 'missing slug' }, 400);
   const church = await publicChurch(slug);
   if (!church) return json({ error: 'church not found' }, 404);
-  return json(manager.status(church));
+  return json(await manager.status(church));
 }
 
 export async function POST(req) {
@@ -36,13 +36,14 @@ export async function POST(req) {
       if (!church) return json({ error: 'church not found' }, 404);
 
       if (action === 'request') {
-        await manager.request(church, lang);
+        const e = await manager.request(church, lang);
         manager.heartbeat(church.id, id, lang);
-        return json({ ok: true });
+        return json({ ok: true, vozCelular: !!e.bridge.vozCelular });
       }
       if (action === 'release') { manager.release(id); return json({ ok: true }); }
       manager.heartbeat(church.id, id, lang);
-      return json(manager.status(church));
+      manager.reviver(church, lang);
+      return json(await manager.status(church));
     }
 
     // ── operador (logado no painel) ──
@@ -55,6 +56,7 @@ export async function POST(req) {
       // set-source só sai da tela do operador ao ENTRAR NO AR: se havia sermão agendado,
       // o culto não tinha acabado (encerrou sem querer) — o próximo End broadcast reagenda.
       cancelarEnvio(church.slug, 'operador voltou ao ar');
+      esquecerVozCelular(church.slug);
       manager.setSource(church, lang);
       manager.sinalDoOperador(church, { inicio: true });   // arma a trava de encerramento automático
       return json({ ok: true, sourceLang: lang });

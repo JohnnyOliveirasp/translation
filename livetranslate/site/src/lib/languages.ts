@@ -33,7 +33,8 @@ export const LANGUAGE_CATALOG: { code: string; label: string; flag: string }[] =
 // ⚠️ Espelho de `ORADOR` em `api/src/lib/languages.js` — os dois têm que andar juntos.
 export const SPEAKER_CODES = ['en', 'pt-BR', 'es', 'it', 'fr', 'hi', 'zh-Hans'];
 export const SPEAKER_CATALOG = LANGUAGE_CATALOG.filter(l => SPEAKER_CODES.includes(l.code));
-export const PLAN_LIMITS: Record<string, number> = { starter: 2, growth: 5, congregation: 99 };
+// 0022 (18/12): l2…l5 = número de idiomas, unlimited = sem limite; starter/growth/congregation = planos antigos
+export const PLAN_LIMITS: Record<string, number> = { starter: 2, growth: 5, congregation: 99, l2: 2, l3: 3, l4: 4, l5: 5, unlimited: 99 };
 /** Limite de idiomas da igreja: override da plataforma (0012) ou o do plano. */
 export const languageLimit = (c: { plan: string; language_limit?: number | null }) => c.language_limit ?? PLAN_LIMITS[c.plan] ?? 2;
 export const langLabel = (code: string) => LANGUAGE_CATALOG.find(l => l.code === code)?.label ?? code;

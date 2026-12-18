@@ -18,5 +18,15 @@ export function countryOptions(loc: string): { code: string; name: string }[] {
     .sort((a, b) => a.name.localeCompare(b.name, loc));
 }
 
-/** Palpite inicial pelo idioma do site: português → Brasil, espanhol → México, inglês → EUA. */
-export const defaultCountry = (lang: string) => lang === 'pt' ? 'BR' : lang === 'es' ? 'MX' : 'US';
+// País sugerido no cadastro: pelo FUSO do aparelho (18/12 — antes era pelo idioma e brasileiro nos EUA virava BR,
+// o que decide a moeda da cobrança). Fuso desconhecido → cai no idioma, como antes. A pessoa sempre pode trocar.
+const FUSOS_US = /^(America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Juneau|Sitka|Nome|Adak|Metlakatla|Yakutat|Boise|Detroit|Menominee|Indiana\/.+|Kentucky\/.+|North_Dakota\/.+)|Pacific\/Honolulu)$/;
+const FUSO_PAIS: Record<string, string> = { 'America/Mexico_City': 'MX', 'America/Tijuana': 'MX', 'America/Monterrey': 'MX', 'America/Cancun': 'MX', 'America/Toronto': 'CA', 'America/Vancouver': 'CA', 'Europe/Lisbon': 'PT', 'Europe/London': 'GB', 'Europe/Madrid': 'ES', 'America/Argentina/Buenos_Aires': 'AR', 'America/Bogota': 'CO', 'America/Santiago': 'CL', 'America/Lima': 'PE' };
+export const defaultCountry = (lang: string) => {
+  let tz = '';
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { /* sem fuso */ }
+  if (/^America\/(Sao_Paulo|Bahia|Fortaleza|Recife|Belem|Manaus|Cuiaba|Campo_Grande|Porto_Velho|Boa_Vista|Rio_Branco|Araguaina|Maceio|Santarem|Noronha|Eirunepe)$/.test(tz)) return 'BR';
+  if (FUSOS_US.test(tz)) return 'US';
+  if (FUSO_PAIS[tz]) return FUSO_PAIS[tz];
+  return lang === 'pt' ? 'BR' : lang === 'es' ? 'MX' : 'US';
+};

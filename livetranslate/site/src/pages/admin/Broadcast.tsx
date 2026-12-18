@@ -5,6 +5,7 @@ import { useAuth } from '../../lib/auth';
 import { useLang } from '../../i18n';
 import { useRouter } from '../../router';
 import { SPEAKER_CATALOG, langLabel } from '../../lib/languages';
+import VoicePicker from '../../components/VoicePicker';
 import ChurchLogo from '../../components/ChurchLogo';
 import { BroadcastEngine, CFG_PADRAO, type Cfg, type Janela, type Modo } from '../../lib/broadcast-engine';
 
@@ -19,9 +20,10 @@ const SILENCIO_AVISO = 20;   // segundos sem som até avisar o operador
 export default function Broadcast({ slug }: { slug: string }) {
   const { t } = useLang();
   const { navigate } = useRouter();
-  const { loading, user, memberships } = useAuth();
+  const { loading, user, memberships, isPlatformAdmin } = useAuth();
 
   const [langs, setLangs] = useState<string[] | null>(null);
+  const [celular, setCelular] = useState<string[]>([]);   // idiomas com a voz do celular (0020); o resto = voz de IA
   const [mics, setMics] = useState<MediaDeviceInfo[]>([]);
   const [mic, setMic] = useState('');
   const [source, setSource] = useState('en');
@@ -41,7 +43,15 @@ export default function Broadcast({ slug }: { slug: string }) {
   useEffect(() => { if (!loading && !user) navigate('/login'); }, [loading, user, navigate]);
 
   const m = memberships.find(x => x.churches.slug === slug);
-  const church: Church | undefined = m?.churches;
+  // Admin da PLATAFORMA (16/12): abre o broadcast de qualquer igreja, como o painel (?church=) já abre —
+  // a API aceita (requireMember viaPlataforma) e não aplica a trava de teste vencido. Antes dava "sem acesso".
+  const [comoPlataforma, setComoPlataforma] = useState<Church | null>(null);
+  useEffect(() => {
+    if (loading || !user || m || !isPlatformAdmin) { setComoPlataforma(null); return; }
+    supabase.from('churches').select('*').eq('slug', slug).maybeSingle()
+      .then(({ data }) => setComoPlataforma((data as Church | null) ?? null));
+  }, [loading, user, m, isPlatformAdmin, slug]);
+  const church: Church | undefined = m?.churches ?? comoPlataforma ?? undefined;
 
   // Favorito com o link antigo (a igreja trocou o link, 0013): leva para o atual.
   useEffect(() => {
@@ -54,8 +64,11 @@ export default function Broadcast({ slug }: { slug: string }) {
   useEffect(() => {
     if (!church) return;
     setSource(church.speaker_lang || 'en');
-    supabase.from('church_languages').select('lang_code').eq('church_id', church.id).eq('enabled', true)
-      .then(({ data }) => setLangs((data ?? []).map(r => r.lang_code)));
+    supabase.from('church_languages').select('lang_code, phone_voice').eq('church_id', church.id).eq('enabled', true)
+      .then(({ data }) => {
+        setLangs((data ?? []).map(r => r.lang_code));
+        setCelular((data ?? []).filter(r => r.phone_voice).map(r => r.lang_code));
+      });
   }, [church]);
 
   // libera os rótulos dos microfones
@@ -198,6 +211,13 @@ export default function Broadcast({ slug }: { slug: string }) {
                 {t('bc.listeners')} <a className="underline" href={`/${church.slug}`} target="_blank" rel="noopener">livetranslate.church/{church.slug}</a>
               </p>
             </div>
+
+            {/* escolhe-se ANTES de entrar no ar: idioma já aberto segue com a voz com que começou */}
+            {!!langs?.length && (
+              <div className="rounded-2xl border border-black/[0.08] bg-white/90 p-6 backdrop-blur-sm">
+                <VoicePicker church={church} enabled={langs} celular={celular} onChange={setCelular} />
+              </div>
+            )}
 
             <button onClick={iniciar} disabled={fase === 'ligando' || !langs?.length}
               className="inline-flex items-center gap-2 rounded-full bg-ink px-7 py-3.5 text-sm text-white disabled:opacity-50">

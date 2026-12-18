@@ -4,6 +4,7 @@ import { supabase, logoUrl, type Church, type Role } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth';
 import { useLang } from '../../i18n';
 import { useRouter } from '../../router';
+import VoicePicker from '../../components/VoicePicker';
 import { LANGUAGE_CATALOG, SPEAKER_CATALOG, languageLimit, langLabel, posterHeadline } from '../../lib/languages';
 import { AuthShell, Field, Select, Button, ErrorMsg, Note, slugify, slugTyping } from '../auth/ui';
 import Shell, { PageHead, type NavItem } from './Shell';
@@ -11,6 +12,7 @@ import QrCode, { downloadQrPng } from '../../components/QrCode';
 import ChurchLogo, { detectLightLogo } from '../../components/ChurchLogo';
 import { downloadPosterPdf } from '../../lib/poster';
 import Billing from './Billing';
+import { GlossaryCard, ScreenLinksCard } from './Features';
 
 type Tab = 'overview' | 'settings' | 'languages' | 'team' | 'services' | 'sermons' | 'billing';
 const SITE = 'https://livetranslate.church';
@@ -168,7 +170,7 @@ function Overview({ church }: { church: Church }) {
   const link = `${SITE}/${church.slug}`;
   const copy = () => navigator.clipboard.writeText(link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); });
   const fmt = (d: string | null) => d ? new Date(d).toLocaleDateString(lang === 'pt' ? 'pt-BR' : lang) : '—';
-  const testeVencido = church.status === 'trial' && !!church.trial_ends_at && new Date(church.trial_ends_at).getTime() <= Date.now();
+  const testeVencido = !church.no_expiry && church.status === 'trial' && !!church.trial_ends_at && new Date(church.trial_ends_at).getTime() <= Date.now();
   return (
     <div className="grid gap-6 md:grid-cols-2">
       {testeVencido && (
@@ -193,7 +195,7 @@ function Overview({ church }: { church: Church }) {
         <dl className="grid grid-cols-2 gap-y-3">
           <dt className="text-muted">{t('ad.plan')}</dt><dd className="capitalize">{church.status === 'trial' ? t('ad.planTrial') : church.plan}</dd>
           <dt className="text-muted">{t('ad.status')}</dt><dd>{t('ad.status.' + church.status)}</dd>
-          <dt className="text-muted">{t('ad.trialEnds')}</dt><dd>{fmt(church.trial_ends_at)}</dd>
+          <dt className="text-muted">{t('ad.trialEnds')}</dt><dd>{church.no_expiry ? t('ne.none') : fmt(church.trial_ends_at)}</dd>
         </dl>
       </div>
 
@@ -229,6 +231,8 @@ function Overview({ church }: { church: Church }) {
           </div>
         </div>
       </div>
+
+      <ScreenLinksCard church={church} />
     </div>
   );
 }
@@ -390,52 +394,68 @@ function UltimaMudancaPrivada({ churchId, valor, escuro }: { churchId: number; v
 function LanguagesTab({ church }: { church: Church }) {
   const { t } = useLang();
   const [enabled, setEnabled] = useState<string[]>([]);
+  const [celular, setCelular] = useState<string[]>([]);   // 0020: o celular do ouvinte lê a legenda — não conta no limite do plano
   const [blocked, setBlocked] = useState<string[]>([]);   // bloqueado pela PLATAFORMA (0009) — a igreja não destrava
   const [err, setErr] = useState<string | null>(null);
   const limit = languageLimit(church);   // 0012: override do /platform ou o do plano
+  const [aviso, setAviso] = useState<string | null>(null);   // idioma que entrou com voz do celular porque o plano encheu
+  const comIA = enabled.filter(c => !celular.includes(c)).length;
 
   useEffect(() => {
-    supabase.from('church_languages').select('lang_code, blocked_by_platform').eq('church_id', church.id).eq('enabled', true)
+    supabase.from('church_languages').select('lang_code, blocked_by_platform, phone_voice').eq('church_id', church.id).eq('enabled', true)
       .then(({ data }) => {
+        setCelular((data ?? []).filter(r => r.phone_voice).map(r => r.lang_code));
         setEnabled((data ?? []).map(r => r.lang_code));
         setBlocked((data ?? []).filter(r => r.blocked_by_platform).map(r => r.lang_code));
       });
   }, [church.id]);
 
   async function toggle(code: string) {
-    setErr(null);
+    setErr(null); setAviso(null);
     if (blocked.includes(code)) return;
     if (enabled.includes(code)) {
       const { error } = await supabase.from('church_languages').delete().eq('church_id', church.id).eq('lang_code', code);
       if (error) { setErr(error.message); return; }
       setEnabled(enabled.filter(c => c !== code));
+      setCelular(celular.filter(c => c !== code));
     } else {
-      // antes saía calado (parecia bug: "o botão só desliga") — agora explica o limite
-      if (enabled.length >= limit) { setErr(t('ad.langLimit').replace('{n}', String(limit))); return; }
+      // padrão = voz de IA. Plano cheio: o idioma novo entra com a voz do celular, que não gasta horas nem conta no limite
+      const phone_voice = comIA >= limit;
       // upsert: a linha pode existir desligada (sobra de versão antiga) — insert dava 'duplicate key'
-      const { error } = await supabase.from('church_languages').upsert({ church_id: church.id, lang_code: code, enabled: true }, { onConflict: 'church_id,lang_code' });
+      const { error } = await supabase.from('church_languages').upsert({ church_id: church.id, lang_code: code, enabled: true, phone_voice }, { onConflict: 'church_id,lang_code' });
       if (error) { setErr(error.message); return; }
       setEnabled([...enabled, code]);
+      if (phone_voice) { setCelular([...celular, code]); setAviso(code); }
     }
   }
 
   return (
     <div>
-      <p className="mb-4 text-sm text-muted">{t('ad.langHint').replace('{n}', String(limit))} · {enabled.length}/{limit}</p>
+      <p className="mb-4 text-sm text-muted">{t('ad.langHint').replace('{n}', String(limit))} · {comIA}/{limit}</p>
       <ErrorMsg msg={err} />
       <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3">
         {LANGUAGE_CATALOG.filter(l => l.code !== church.speaker_lang).map(l => {
           const on = enabled.includes(l.code);
           const lock = blocked.includes(l.code);
-          const full = !on && enabled.length >= limit;
           return (
-            <button key={l.code} onClick={() => toggle(l.code)} disabled={lock} title={lock ? t('ad.langBlocked') : full ? t('ad.langLimit').replace('{n}', String(limit)) : undefined}
+            <button key={l.code} onClick={() => toggle(l.code)} disabled={lock} title={lock ? t('ad.langBlocked') : undefined}
               className={`flex items-center justify-between rounded-xl border px-4 py-3 text-left text-sm transition-colors ${lock ? 'border-red-200 bg-red-50 text-red-700' : on ? 'border-ink bg-ink text-white' : 'border-black/10 bg-white hover:border-ink'} disabled:opacity-60`}>
               <span>{l.flag} {l.label}</span>{lock ? <Lock className="h-4 w-4" /> : on && <Check className="h-4 w-4" />}
             </button>
           );
         })}
       </div>
+      {aviso && (
+        <p role="status" className="mt-4 rounded-xl bg-black/[0.04] px-4 py-3 text-sm text-ink">
+          {t('ad.voiceFull').replace('{lang}', langLabel(aviso)).replace('{n}', String(limit))}
+        </p>
+      )}
+      {enabled.length > 0 && (
+        <section className="mt-8 rounded-2xl border border-black/[0.08] bg-white p-5">
+          <VoicePicker church={church} enabled={enabled} celular={celular} onChange={c => { setCelular(c); setAviso(null); }} />
+        </section>
+      )}
+      <GlossaryCard church={church} />
     </div>
   );
 }
@@ -718,7 +738,7 @@ function Services({ church }: { church: Church }) {
             <tr key={r.id}>
               <td className="px-4 py-3">{new Date(r.started_at).toLocaleString(loc, { dateStyle: 'medium', timeStyle: 'short' })}</td>
               <td className="px-4 py-3">{dur(r.started_at, r.ended_at)}</td>
-              <td className="px-4 py-3 text-muted">{r.service_languages.map(l => `${langLabel(l.lang_code)} · ${l.minutes} min · ${l.peak_listeners}`).join('  |  ') || '—'}</td>
+              <td className="px-4 py-3 text-muted">{r.service_languages.map(l => `${langLabel(l.lang_code)} · ${Number(l.minutes) > 0 ? `${l.minutes} min` : t('ad.voicePhone')} · ${l.peak_listeners}`).join('  |  ') || '—'}</td>
             </tr>
           ))}
         </tbody>

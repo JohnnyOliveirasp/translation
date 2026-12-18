@@ -1,10 +1,10 @@
-// POST /api/billing/checkout { slug, plan } → { url } da tela de pagamento do Stripe (assinatura mensal).
+// POST /api/billing/checkout { slug, plan: l2|l3|l4|l5|unlimited } → { url } da tela de pagamento do Stripe (assinatura mensal).
 // Só o ADMIN da igreja. A conta Stripe (us|br) vem do país da igreja; o trial que ainda resta
 // vira `trial_end` da assinatura (a igreja não paga duas vezes o mês grátis). HANDOFF §23.
 
 import { requireMember } from '@/lib/tenant';
 import { igrejaPorSlug, atualizarIgreja, dbAdminConfigurado } from '@/lib/db-admin';
-import { stripe, StripeError, contaDaIgreja, priceId, contaConfigurada, moedaDaConta } from '@/lib/stripe';
+import { stripe, StripeError, contaDaIgreja, priceId, contaConfigurada, moedaDaConta, PLANOS_VENDA } from '@/lib/stripe';
 import { configTeto } from '@/lib/usage';
 
 const json = (data, status = 200) => Response.json(data, { status });
@@ -15,7 +15,7 @@ export async function POST(req) {
     const { slug, plan, kind = 'subscription' } = await req.json();
     if (!slug) return json({ error: 'missing slug' }, 400);
     const pacote = kind === 'hour_pack';   // compra avulsa de horas extras (HANDOFF §24)
-    if (!pacote && !['starter', 'growth'].includes(plan)) return json({ error: 'invalid plan' }, 400);
+    if (!pacote && !PLANOS_VENDA.includes(plan)) return json({ error: 'invalid plan' }, 400);
     const auth = await requireMember(req, slug);
     if (auth.error) return json({ error: auth.error }, auth.status);
     if (auth.role !== 'admin') return json({ error: 'church admin only' }, 403);
@@ -33,7 +33,7 @@ export async function POST(req) {
       pack = (await configTeto()).hour_pack;
       if (!pack?.[moeda]) return json({ error: 'hour pack not available yet for your country', code: 'price_pending' }, 409);
     } else {
-      price = priceId(conta, plan);
+      price = await priceId(conta, plan);
       if (!price) return json({ error: 'price not available yet for your country', code: 'price_pending' }, 409);
     }
 

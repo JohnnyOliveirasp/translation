@@ -11,14 +11,16 @@ export const supabase = createClient(url, key, {
 
 export type Church = {
   id: number; slug: string; name: string; logo_path: string | null; logo_is_light: boolean; speaker_lang: string;
-  plan: 'starter' | 'growth' | 'congregation'; status: 'trial' | 'active' | 'past_due' | 'canceled';
+  plan: 'starter' | 'growth' | 'congregation' | 'l2' | 'l3' | 'l4' | 'l5' | 'unlimited'; status: 'trial' | 'active' | 'past_due' | 'canceled';
   trial_ends_at: string | null; sermon_recipients: string[]; livekit_room: string;
   country: string | null; billing_currency: 'usd' | 'brl';   // 0009: moeda decidida pelo país
+  no_expiry?: boolean;     // 0019: "não expira" — só o admin da plataforma liga
   private_mode: boolean;   // 0014: reunião privada — traduz sem gravar, sem PDF, sem e-mail
   // 0010: assinatura no Stripe (us | br)
   stripe_account: 'us' | 'br' | null; stripe_subscription_id: string | null;
   current_period_end: string | null; cancel_at_period_end: boolean;
   language_limit: number | null;   // 0012: override da plataforma (null = limite do plano)
+  glossary?: { term: string; note?: string }[];   // 0018: nomes e termos para a tradução ao vivo
 };
 export type Role = 'admin' | 'operator';
 

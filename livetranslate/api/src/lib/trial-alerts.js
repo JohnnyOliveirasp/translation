@@ -24,7 +24,7 @@ const data = d => new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', mont
 
 export async function verificarTestes() {
   if (!dbAdminConfigurado() || !emailConfigurado()) return;
-  const igrejas = await rest('churches?select=id,slug,name,trial_ends_at,trial_alert_until,trial_alert_level&status=eq.trial&trial_ends_at=not.is.null');
+  const igrejas = await rest('churches?select=id,slug,name,trial_ends_at,trial_alert_until,trial_alert_level&status=eq.trial&trial_ends_at=not.is.null&no_expiry=is.false');
   const agora = Date.now();
   for (const ig of igrejas || []) {
     const fim = Date.parse(ig.trial_ends_at);

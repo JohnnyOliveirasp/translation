@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Guia LiveTranslate para igrejas</title>
+<style>
+  @page { size: A4; margin: 15mm 16mm 16mm; }
+  :root {
+    --ink:#161616; --muted:#6b6862; --line:rgba(0,0,0,.1); --bg:#faf9f6; --accent:#b5443c;
+    --green-bg:#ecfdf5; --green-bd:#a7f3d0; --green-tx:#065f46;
+    --amber-bg:#fffbeb; --amber-bd:#fde68a; --amber-tx:#92400e;
+    --blue-bg:#eff6ff; --blue-bd:#bfdbfe; --blue-tx:#1e3a8a;
+    --red-bg:#fef2f2; --red-bd:#fecaca; --red-tx:#991b1b;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:'Segoe UI', system-ui, sans-serif; color:var(--ink); font-size:10.3pt; line-height:1.55; }
+  h1 { font-family: Georgia, 'Times New Roman', serif; font-weight:400; font-size:30pt; line-height:1.1; letter-spacing:-.01em; }
+  h2 { font-family: Georgia, serif; font-weight:400; font-size:19pt; line-height:1.2; margin-bottom:3mm; display:flex; align-items:center; gap:3mm; }
+  h2 .n { flex:0 0 auto; width:9mm; height:9mm; border-radius:50%; background:var(--ink); color:#fff; font-family:'Segoe UI',sans-serif; font-size:12pt; font-weight:600; display:inline-flex; align-items:center; justify-content:center; }
+  h3 { font-size:11pt; font-weight:700; margin:4.5mm 0 1.5mm; }
+  p { margin:1.6mm 0; }
+  ul, ol { margin:1.5mm 0 1.5mm 5.5mm; }
+  li { margin:1mm 0; }
+  .section { page-break-before:always; }
+  .lead { color:var(--muted); font-size:11pt; margin-bottom:3mm; }
+  .tag { font-size:8.5pt; text-transform:uppercase; letter-spacing:.18em; color:var(--muted); }
+  .who { display:inline-block; font-size:8pt; font-weight:700; text-transform:uppercase; letter-spacing:.08em; border-radius:99px; padding:.6mm 3mm; margin-bottom:2mm; }
+  .who.admin { background:#161616; color:#fff; }
+  .who.op { background:#e0e7ff; color:#3730a3; }
+  .who.all { background:#dcfce7; color:#166534; }
+  .shot { width:100%; border:1px solid var(--line); border-radius:8px; box-shadow:0 2px 10px rgba(0,0,0,.07); margin:3mm 0; display:block; }
+  .shot.half { width:62%; margin-left:auto; margin-right:auto; }
+  .shot.phone { width:52mm; border-radius:14px; }
+  .row { display:flex; gap:6mm; align-items:flex-start; }
+  .row > .col { flex:1; min-width:0; }
+  .callout { border-left:3px solid var(--ink); background:#f6f5f2; border-radius:0 8px 8px 0; padding:3mm 4.5mm; margin:3mm 0; }
+  .callout.warn { border-color:#d97706; background:var(--amber-bg); }
+  .callout.stop { border-color:#dc2626; background:var(--red-bg); }
+  .callout.ok { border-color:#059669; background:var(--green-bg); }
+  .callout.info { border-color:#2563eb; background:var(--blue-bg); }
+  .callout b.t { display:block; margin-bottom:.8mm; }
+  table { width:100%; border-collapse:collapse; margin:3mm 0; font-size:9.6pt; }
+  th { text-align:left; font-size:8pt; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); padding:2mm 2.5mm; border-bottom:2px solid var(--ink); }
+  td { padding:2.2mm 2.5mm; border-bottom:1px solid var(--line); vertical-align:top; }
+  .kbd { display:inline-block; font-size:9pt; font-weight:600; border:1px solid #cfccc5; border-bottom-width:2px; border-radius:6px; padding:0 2mm; background:#fff; white-space:nowrap; }
+  .field { font-weight:600; }
+  code { font-family: Consolas, monospace; font-size:9.3pt; background:#f1efea; border-radius:4px; padding:.2mm 1.4mm; }
+  .steps { list-style:none; margin-left:0; counter-reset:s; }
+  .steps > li { position:relative; padding-left:9mm; margin:2.2mm 0; counter-increment:s; }
+  .steps > li::before { content:counter(s); position:absolute; left:0; top:.3mm; width:6mm; height:6mm; border-radius:50%; background:var(--accent); color:#fff; font-weight:700; font-size:9pt; display:flex; align-items:center; justify-content:center; }
+  .check { list-style:none; margin-left:0; }
+  .check li { padding-left:8mm; position:relative; }
+  .check li::before { content:''; position:absolute; left:0; top:1mm; width:4.2mm; height:4.2mm; border:1.5px solid var(--ink); border-radius:2px; }
+
+  /* desenhos de tela */
+  .mock { border:1px solid var(--line); border-radius:10px; overflow:hidden; box-shadow:0 2px 10px rgba(0,0,0,.07); margin:3mm 0; background:#fff; }
+  .mock .bar { display:flex; align-items:center; gap:5px; background:#f1efeb; padding:5px 9px; border-bottom:1px solid var(--line); }
+  .mock .dot { width:8px; height:8px; border-radius:50%; background:#d6d3cd; }
+  .mock .url { flex:1; background:#fff; border:1px solid var(--line); border-radius:99px; padding:2px 10px; font-size:8.5pt; color:#3b3b3b; }
+  .mock .scr { background:var(--bg); padding:5mm 6mm; }
+  .mock .cap { font-size:8pt; color:var(--muted); text-align:center; padding:1.5mm; border-top:1px solid var(--line); background:#fff; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:4mm; margin-bottom:3mm; }
+  .lab { font-size:7.8pt; font-weight:600; color:var(--muted); margin-bottom:1mm; }
+  .input { border:1px solid #dcd9d3; border-radius:8px; background:#fff; padding:2mm 3mm; font-size:9.5pt; margin-bottom:3mm; }
+  .btn { display:inline-block; background:var(--ink); color:#fff; border-radius:99px; padding:2.2mm 6mm; font-size:9.5pt; font-weight:600; }
+  .btn.red { background:#dc2626; }
+  .btn.ghost { background:#fff; color:var(--ink); border:1px solid #cfccc5; }
+  .pill { display:inline-block; border:1px solid #d6d3cd; border-radius:99px; padding:1mm 3.5mm; font-size:8.8pt; background:#fff; margin:0 1mm 1mm 0; }
+  .pill.sel { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .state { border-radius:10px; padding:3.5mm 4mm; margin-bottom:3mm; }
+  .state.green { background:var(--green-bg); border:1px solid var(--green-bd); color:var(--green-tx); }
+  .state.amber { background:var(--amber-bg); border:1px solid var(--amber-bd); color:var(--amber-tx); }
+  .meter { height:2.2mm; border-radius:99px; background:#e7e4de; overflow:hidden; margin-top:2mm; }
+  .meter i { display:block; height:100%; width:58%; background:var(--ink); }
+  .onair { display:inline-block; background:#dc2626; color:#fff; font-size:8pt; font-weight:700; letter-spacing:.1em; border-radius:99px; padding:.8mm 3mm; }
+  .phone { width:56mm; border:2.2mm solid #1b1b1b; border-radius:9mm; overflow:hidden; background:#f7f6f2; margin:3mm auto; }
+  .phone .in { padding:6mm 4.5mm; min-height:95mm; font-size:8.8pt; }
+  .poster { width:62mm; aspect-ratio:210/297; border:1px solid var(--line); box-shadow:0 2px 10px rgba(0,0,0,.1); background:#fff; margin:3mm auto; padding:6mm 5mm; text-align:center; font-size:7.5pt; }
+  .qr { width:30mm; height:30mm; margin:3mm auto; background:
+      conic-gradient(from 90deg at 3.5mm 3.5mm, #fff 25%, #000 0) 0 0/7mm 7mm; border:3px solid #000; }
+  .foot { font-size:8pt; color:var(--muted); }
+  .cover { height:262mm; display:flex; flex-direction:column; justify-content:space-between; }
+  .toc li { margin:1.4mm 0; }
+</style>
+</head>
+<body>
+
+<!-- ═════════ CAPA ═════════ -->
+<div class="cover">
+  <div>
+    <img src="img/logo.svg" style="height:11mm" alt="LiveTranslate">
+  </div>
+  <div>
+    <p class="tag">Guia para igrejas no Brasil</p>
+    <h1 style="margin:4mm 0 5mm">Tradução ao vivo<br>na sua igreja,<br><i style="color:#6b6862">passo a passo.</i></h1>
+    <p class="lead" style="max-width:135mm">Do cadastro até o primeiro culto traduzido: criar a conta, configurar o nome e o logo da igreja, escolher os idiomas, imprimir o QR code e transmitir no domingo. Mostra também o que é tarefa do administrador e o que a congregação vê.</p>
+  </div>
+  <div>
+    <h3>O que tem neste guia</h3>
+    <ol class="toc">
+      <li>Antes de começar: quem faz o quê</li>
+      <li>Abrir o site em português</li>
+      <li>Criar a conta da igreja</li>
+      <li>Confirmar o e-mail</li>
+      <li>Conhecer o painel</li>
+      <li>Nome, logo e idioma do pregador (Configurações)</li>
+      <li>Escolher os idiomas da tradução</li>
+      <li>QR code e cartaz para imprimir</li>
+      <li>Convidar quem vai operar no domingo (Equipe)</li>
+      <li>No domingo: transmitir o culto</li>
+      <li>O que a congregação vê no celular</li>
+      <li>Depois do culto: sermões em PDF e histórico</li>
+      <li>Aba Assinatura: o que fazer (e o que não fazer)</li>
+      <li>Lista de conferência e problemas comuns</li>
+    </ol>
+  </div>
+  <p class="foot">LiveTranslate · livetranslate.church · contact@jcsolutionsus.com</p>
+</div>
+
+<!-- ═════════ 1 — QUEM FAZ O QUÊ ═════════ -->
+<div class="section">
+  <h2><span class="n">1</span>Antes de começar: quem faz o quê</h2>
+  <p class="lead">O LiveTranslate tem três "lados". Saber qual é qual evita confusão: a congregação nunca precisa de conta, e só uma ou duas pessoas da igreja mexem no painel.</p>
+
+  <table>
+    <tr><th style="width:24%">Quem</th><th style="width:38%">O que faz</th><th>Onde</th></tr>
+    <tr>
+      <td><span class="who admin">Administrador</span><br>Pastor, secretaria ou líder de mídia. Normalmente 1 pessoa.</td>
+      <td>Cria a conta, cadastra nome e logo, escolhe os idiomas, imprime o QR code, convida o operador. Pode também transmitir.</td>
+      <td>Painel: <code>livetranslate.church/admin</code><br>Vê todas as abas.</td>
+    </tr>
+    <tr>
+      <td><span class="who op">Operador</span><br>Quem cuida do som ou da mídia no domingo.</td>
+      <td>Liga a transmissão antes do culto e encerra no final. Não mexe em idiomas, logo nem equipe.</td>
+      <td>Botão <span class="kbd">Abrir transmissão</span> no painel.<br>Vê só Visão geral, Cultos e Sermões.</td>
+    </tr>
+    <tr>
+      <td><span class="who all">Congregação</span><br>Visitantes e membros que precisam da tradução.</td>
+      <td>Escaneia o QR code, escolhe o idioma e ouve/lê a pregação no próprio celular.</td>
+      <td>Página pública da igreja, ex.: <code>livetranslate.church/sua-igreja</code>. <b>Sem conta, sem senha, sem app.</b></td>
+    </tr>
+  </table>
+
+  <div class="callout ok">
+    <b class="t">Plano gratuito para a sua igreja</b>
+    A sua igreja vai usar o LiveTranslate <b>sem custo</b>. Você só precisa fazer o cadastro inicial deste guia. Depois disso, a equipe do LiveTranslate libera os idiomas que vocês pediram e mantém o acesso ativo. <b>Não precisa de cartão</b> e você não deve assinar nenhum plano (veja o passo 13).
+  </div>
+
+  <h3>O que ter em mãos</h3>
+  <ul class="check">
+    <li><b>Nome da igreja</b>, do jeito que deve aparecer para os visitantes.</li>
+    <li><b>Logo da igreja</b> em PNG ou JPG, até 2 MB. De preferência com fundo transparente ou branco.</li>
+    <li><b>E-mail</b> de quem vai administrar (ou uma conta Google).</li>
+    <li><b>Lista dos idiomas</b> que a igreja precisa (ex.: inglês e espanhol).</li>
+    <li>Para o domingo: <b>um computador com Google Chrome</b> ligado à mesa de som (cabo USB ou interface de áudio), ou pelo menos perto de um microfone que capte bem o pregador.</li>
+    <li>Uma impressora (para o cartaz com o QR code).</li>
+  </ul>
+
+  <div class="callout info">
+    <b class="t">Tempo estimado</b>
+    Cadastro e configuração: cerca de 15 minutos. Preparar a transmissão no domingo: 2 minutos.
+  </div>
+</div>
+
+<!-- ═════════ 2 — SITE EM PORTUGUÊS ═════════ -->
+<div class="section">
+  <h2><span class="n">2</span>Abrir o site em português</h2>
+  <span class="who admin">Administrador</span>
+  <p>O site abre em inglês por padrão. Para ver tudo em português, <b>use este link</b>:</p>
+  <p style="font-size:13pt; margin:3mm 0"><code style="font-size:12pt">livetranslate.church/?lang=pt</code></p>
+  <p>Ou, no topo do site, clique em <span class="kbd">PT</span> (ao lado de EN e ES). O site guarda essa escolha: o cadastro e o painel também vão aparecer em português.</p>
+  <img class="shot" src="img/home.jpg">
+  <ol class="steps">
+    <li>Confirme que o botão <span class="kbd">PT</span> está marcado (preto), no alto à direita.</li>
+    <li>Clique em <span class="kbd">Teste grátis</span> para ir ao cadastro.</li>
+  </ol>
+  <div class="callout warn">
+    <b class="t">Viu a seção "Preços" com valores em reais?</b>
+    Pode ignorar. O preço vale para quem assina. A sua igreja entra no plano gratuito que combinamos.
+  </div>
+</div>
+
+<!-- ═════════ 3 — CADASTRO ═════════ -->
+<div class="section">
+  <h2><span class="n">3</span>Criar a conta da igreja</h2>
+  <span class="who admin">Administrador</span>
+  <p class="lead">Uma tela só, em duas partes: primeiro os dados da <b>igreja</b>, depois os dados de <b>quem vai administrar</b>.</p>
+  <div class="row">
+    <div class="col" style="flex:0 0 78mm"><img class="shot" src="img/signup.jpg"></div>
+    <div class="col">
+      <h3 style="margin-top:3mm">Parte 1: a igreja</h3>
+      <ol class="steps">
+        <li><span class="field">Nome da igreja ou organização</span>: como os visitantes vão ver. Ex.: <i>Igreja Batista Esperança</i>. Dá para mudar depois.</li>
+        <li><span class="field">Seu link</span>: é preenchido sozinho a partir do nome. Vira o endereço da página da congregação e o conteúdo do QR code: <code>livetranslate.church/igreja-batista-esperanca</code>.<br>
+          Use só letras minúsculas, números e hífen, sem acento. Prefira um link curto.</li>
+        <li><span class="field">Idioma em que o orador fala</span>: o idioma da <b>pregação</b>. Vem marcado <b>Português</b>; só troque se o pregador falar outra língua.</li>
+        <li><span class="field">País</span>: deixe <b>Brasil</b>.</li>
+      </ol>
+      <h3>Parte 2: como você vai entrar</h3>
+      <ol class="steps" style="counter-reset:s 4">
+        <li><b>Opção A:</b> <span class="kbd">Continuar com o Google</span>. É o jeito mais simples: sem senha nova, sem código por e-mail.</li>
+        <li><b>Opção B:</b> preencha <span class="field">Seu nome</span>, <span class="field">E-mail</span> e <span class="field">Senha</span> (mínimo 8 caracteres) e clique em <span class="kbd">Criar conta</span>.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="callout warn">
+    <b class="t">Escolha bem o link</b>
+    O link vai para o QR code e o cartaz. Dá para trocar depois em Configurações (passo 6), mas aí é preciso imprimir o cartaz de novo. Se aparecer <i>"Esse link já está em uso — tente outro"</i>, acrescente a cidade (ex.: <code>esperanca-campinas</code>).
+  </div>
+</div>
+
+<!-- ═════════ 4 — CONFIRMAR E-MAIL ═════════ -->
+<div class="section">
+  <h2><span class="n">4</span>Confirmar o e-mail</h2>
+  <span class="who admin">Administrador</span>
+  <p>Se você usou <b>e-mail e senha</b> (Opção B), o sistema manda um <b>código de números</b> para o seu e-mail. Não é um link: é um código para digitar na tela.</p>
+  <div class="row">
+    <div class="col">
+      <div class="mock">
+        <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">livetranslate.church/<b>signup</b></span></div>
+        <div class="scr" style="padding:7mm 12mm">
+          <div class="card" style="padding:6mm">
+            <p style="font-family:Georgia,serif; font-size:17pt; line-height:1.1">Confira seu <i style="color:#6b6862">e-mail.</i></p>
+            <p style="color:#6b6862; font-size:9pt; margin-bottom:4mm">Enviamos um código para pastor@suaigreja.com.br</p>
+            <div class="lab">Código do e-mail</div>
+            <div class="input" style="letter-spacing:.3em">123456</div>
+            <div class="btn" style="display:block; text-align:center">Confirmar</div>
+            <p style="text-align:center; font-size:8.5pt; color:#6b6862; margin-top:3mm; text-decoration:underline">Enviar o código de novo</p>
+          </div>
+        </div>
+        <div class="cap">Desenho da tela de confirmação</div>
+      </div>
+    </div>
+    <div class="col">
+      <ol class="steps">
+        <li>Abra o seu e-mail e procure a mensagem do LiveTranslate. <b>Olhe também na caixa de spam e em "Promoções".</b></li>
+        <li>Copie o código e cole no campo <span class="field">Código do e-mail</span>.</li>
+        <li>Clique em <span class="kbd">Confirmar</span>.</li>
+        <li>Não chegou em 2 minutos? Clique em <i>Enviar o código de novo</i>.</li>
+      </ol>
+      <p>Pronto: a igreja é criada automaticamente e você entra no painel (passo 5).</p>
+      <div class="callout info">
+        <b class="t">Entrou com o Google?</b>
+        Você pula esta etapa e já cai no painel. Se o sistema pedir <i>"Último passo — sua igreja"</i>, preencha os 4 campos da igreja de novo e clique em <span class="kbd">Criar minha igreja</span>.
+      </div>
+    </div>
+  </div>
+  <h3>Para entrar nas próximas vezes</h3>
+  <p>Acesse <code>livetranslate.church/login</code>, use o Google ou e-mail e senha, e clique em <span class="kbd">Entrar</span>. Esqueceu a senha? Clique em <i>Esqueceu a senha?</i>: o sistema manda um código para você criar uma senha nova.</p>
+  <img class="shot half" src="img/login.jpg">
+</div>
+
+<!-- ═════════ 5 — PAINEL ═════════ -->
+<div class="section">
+  <h2><span class="n">5</span>Conhecer o painel</h2>
+  <span class="who admin">Administrador</span> <span class="who op">Operador (em parte)</span>
+  <p>Depois do cadastro você cai na <b>Visão geral</b>. O menu da esquerda leva a todas as partes do painel.</p>
+  <img class="shot" src="img/visao-geral.jpg">
+  <table>
+    <tr><th style="width:22%">Aba</th><th>Para que serve</th><th style="width:20%">Quem vê</th></tr>
+    <tr><td><b>Visão geral</b></td><td>Link da página dos ouvintes, QR code, cartaz para imprimir e o botão <span class="kbd">Abrir transmissão</span>. Também mostra a situação da conta.</td><td>Admin e operador</td></tr>
+    <tr><td><b>Idiomas</b></td><td>Liga e desliga os idiomas da tradução (passo 7).</td><td>Só admin</td></tr>
+    <tr><td><b>Cultos</b></td><td>Histórico: data, duração, idiomas usados e quantas pessoas ouviram.</td><td>Admin e operador</td></tr>
+    <tr><td><b>Sermões</b></td><td>PDFs da pregação, no original e em cada idioma (passo 12).</td><td>Admin e operador</td></tr>
+    <tr><td><b>Equipe</b></td><td>Convidar operadores e outros administradores (passo 9).</td><td>Só admin</td></tr>
+    <tr><td><b>Configurações</b></td><td>Nome, logo, idioma do pregador, e-mails que recebem o sermão (passo 6).</td><td>Só admin</td></tr>
+    <tr><td><b>Assinatura</b></td><td>Planos e pagamentos. <b>Para a sua igreja: não mexer</b> (passo 13).</td><td>Só admin</td></tr>
+  </table>
+  <div class="callout info">
+    <b class="t">No cartão da direita aparece "Período de teste" e uma data?</b>
+    É normal. O sistema mostra assim para toda igreja nova. A equipe do LiveTranslate estende o acesso da sua igreja, e você não precisa fazer nada.
+  </div>
+</div>
+
+<!-- ═════════ 6 — CONFIGURAÇÕES ═════════ -->
+<div class="section">
+  <h2><span class="n">6</span>Nome, logo e idioma do pregador</h2>
+  <span class="who admin">Administrador</span>
+  <p>No menu, clique em <b>Configurações</b>.</p>
+  <img class="shot" src="img/configuracoes.jpg">
+  <div class="row">
+    <div class="col">
+      <h3>Lado esquerdo: dados da igreja</h3>
+      <ol class="steps">
+        <li><span class="field">Nome da igreja ou organização</span>: corrija se precisar.</li>
+        <li><span class="field">Idioma em que o orador fala</span>: o idioma da <b>pregação</b>. Para culto em português, <b>Português</b>.</li>
+        <li><span class="field">Link dos ouvintes</span>: o endereço da página e do QR code. Para mudar, digite o novo link e clique em <span class="kbd">Trocar link</span> (e confirme). O <b>link antigo continua funcionando</b>: quem escanear um cartaz velho cai na página certa. Mesmo assim, baixe e imprima o cartaz novo. Não dá para trocar com a transmissão no ar.</li>
+        <li><span class="field">Enviar cópia de cada sermão para</span>: e-mails do pastor e da secretaria, separados por vírgula. Eles recebem os PDFs do sermão em todos os idiomas depois de cada culto. Pode deixar vazio.</li>
+        <li>Clique em <span class="kbd">Salvar</span>. Aparece "Salvo."</li>
+      </ol>
+    </div>
+    <div class="col">
+      <h3>Lado direito: logo</h3>
+      <ol class="steps">
+        <li>Clique em <span class="kbd">Enviar logo</span> e escolha o arquivo (PNG ou JPG, até 2 MB).</li>
+        <li>O logo é gravado na hora; não precisa clicar em Salvar.</li>
+        <li>Se o seu logo for <b>claro (texto branco)</b>, marque a caixa <i>"Meu logo é claro…"</i>. Ele passa a aparecer sobre um cartão escuro, para ficar legível. O sistema costuma marcar sozinho.</li>
+      </ol>
+      <div class="callout ok" style="margin-top:3mm">
+        <b class="t">Onde o logo aparece</b>
+        No topo da página que a congregação abre pelo QR code, no cartaz impresso e no cabeçalho dos PDFs do sermão.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═════════ 7 — IDIOMAS ═════════ -->
+<div class="section">
+  <h2><span class="n">7</span>Escolher os idiomas da tradução</h2>
+  <span class="who admin">Administrador</span>
+  <p>No menu, clique em <b>Idiomas</b>. São os idiomas para os quais a pregação será traduzida, ou seja, os idiomas que <b>os visitantes</b> falam.</p>
+  <img class="shot" src="img/idiomas.jpg">
+  <ol class="steps">
+    <li>Clique num idioma para <b>ligar</b>. Ele fica <b>preto com ✓</b>. Clique de novo para desligar.</li>
+    <li>A mudança é salva na hora, sem botão Salvar.</li>
+    <li>O contador no topo ("Seu plano inclui até 2 idiomas · 2/2") mostra quantos estão ligados.</li>
+  </ol>
+  <div class="callout warn">
+    <b class="t">Apareceu "Seu plano permite até N idiomas"?</b>
+    A conta nova começa com um limite pequeno. <b>Não precisa assinar nada.</b> Avise a equipe do LiveTranslate quais idiomas a igreja quer, que nós liberamos. Enquanto isso, ligue os mais importantes.
+  </div>
+  <table>
+    <tr><th>Situação</th><th>O que significa</th></tr>
+    <tr><td><span class="pill sel">us English ✓</span></td><td>Ligado: aparece para a congregação.</td></tr>
+    <tr><td><span class="pill">es Español</span></td><td>Desligado: clique para ligar.</td></tr>
+    <tr><td><span class="pill" style="background:#fef2f2; border-color:#fecaca; color:#991b1b">🔒 Idioma</span></td><td>Bloqueado pelo LiveTranslate. Fale com a gente se precisar dele.</td></tr>
+  </table>
+  <p class="foot">O idioma do pregador (ex.: Português) não aparece na lista, porque não faz sentido traduzir para ele mesmo. Idiomas disponíveis: English, Español, Français, Deutsch, Italiano, Nederlands, 中文, 한국어, 日本語, Русский, Українська, العربية, हिन्दी, Tiếng Việt e Filipino.</p>
+</div>
+
+<!-- ═════════ 8 — QR CODE ═════════ -->
+<div class="section">
+  <h2><span class="n">8</span>QR code e cartaz para imprimir</h2>
+  <span class="who admin">Administrador</span> <span class="who op">Operador</span>
+  <p>Volte em <b>Visão geral</b>. O cartão de baixo tem o QR code da sua igreja. Ele abre a página de tradução, com o seu logo no topo.</p>
+  <img class="shot" src="img/qr-card.jpg">
+  <div class="row" style="margin-top:4mm">
+    <div class="col">
+      <table>
+        <tr><th>Botão</th><th>O que faz</th></tr>
+        <tr><td><span class="kbd">Baixar cartaz (PDF)</span></td><td><b>O mais indicado.</b> Cartaz A4 pronto para imprimir: logo da igreja, QR grande, instruções e uma linha em cada idioma ligado.</td></tr>
+        <tr><td><span class="kbd">Baixar PNG</span></td><td>Só a imagem do QR (1200 px), para colocar no boletim, nos slides do telão ou nas redes sociais.</td></tr>
+        <tr><td><span class="kbd">Ver página do ouvinte</span></td><td>Abre a página que a congregação vê. Use para conferir.</td></tr>
+        <tr><td>Link dos ouvintes + <span class="kbd">⧉</span></td><td>Copia o link da página (para mandar no WhatsApp da igreja, por exemplo).</td></tr>
+      </table>
+      <h3>Onde colocar</h3>
+      <ul>
+        <li>Cartaz na <b>entrada</b> e na <b>recepção</b>.</li>
+        <li>Cópias menores nos <b>bancos</b> ou nas cadeiras.</li>
+        <li>QR no <b>telão</b> antes do culto e no <b>boletim</b>.</li>
+      </ul>
+    </div>
+    <div class="col" style="flex:0 0 66mm">
+      <div class="poster">
+        <div style="font-family:Georgia,serif; font-size:11pt; font-weight:600; margin-top:2mm">[ logo da igreja ]</div>
+        <p style="font-family:Georgia,serif; font-size:10pt; margin-top:4mm">Ouça este culto no seu idioma</p>
+        <img src="img/qr-exemplo.png" style="width:30mm;height:30mm;display:block;margin:3mm auto">
+        <p>Aponte a câmera do celular para o código — sem app, sem cadastro.</p>
+        <p style="margin-top:3mm; color:#6b6862">Listen to this service in your language<br>Escucha este culto en tu idioma</p>
+        <p style="margin-top:5mm; font-size:6pt; color:#6b6862">Feito com LiveTranslate · livetranslate.church</p>
+      </div>
+      <p class="foot" style="text-align:center">Desenho do cartaz em PDF</p>
+    </div>
+  </div>
+  <div class="callout warn">
+    <b class="t">Imprima depois de configurar</b>
+    O cartaz traz o logo e os idiomas <b>ligados no momento do download</b>. Se você ligar idiomas novos depois, baixe e imprima de novo. O QR code em si continua valendo.
+  </div>
+  <div class="callout ok">
+    <b class="t">Teste com o seu celular</b>
+    Aponte a câmera do celular para o QR impresso. Deve abrir a página da sua igreja, com o logo e os idiomas. Se abriu, o QR está pronto.
+  </div>
+</div>
+
+<!-- ═════════ 9 — EQUIPE ═════════ -->
+<div class="section">
+  <h2><span class="n">9</span>Convidar quem vai operar no domingo</h2>
+  <span class="who admin">Administrador</span>
+  <p>Se outra pessoa vai ligar a transmissão no domingo (alguém da mídia ou do som), convide essa pessoa em <b>Equipe</b>. Assim ela não precisa usar a sua senha.</p>
+  <img class="shot" src="img/equipe.jpg">
+  <ol class="steps">
+    <li>Em <span class="field">E-mail para convidar</span>, digite o e-mail da pessoa.</li>
+    <li>Em <span class="field">Função</span>, escolha:
+      <ul>
+        <li><b>Operador</b>: só transmite e vê o histórico. <b>Recomendado</b> para o pessoal do som.</li>
+        <li><b>Admin</b>: pode mexer em tudo (idiomas, logo, equipe).</li>
+      </ul></li>
+    <li>Clique em <span class="kbd">Convidar</span>. Aparece um <b>link de convite</b> na lista de convites pendentes.</li>
+    <li>Clique em <b>Copiar link do convite</b> e <b>mande você mesmo</b> para a pessoa (WhatsApp, e-mail…). <b>O sistema não envia o convite sozinho.</b></li>
+    <li>A pessoa abre o link, preenche nome, e-mail e senha, clica em <span class="kbd">Entrar na equipe</span> e confirma o código do e-mail.</li>
+  </ol>
+  <div class="callout warn">
+    <b class="t">Detalhes do convite</b>
+    O link vale por <b>7 dias</b>. O convite não aceita "Continuar com o Google": a pessoa cria uma senha, ou entra antes com o Google e só depois abre o link.
+  </div>
+</div>
+
+<!-- ═════════ 10 — DOMINGO ═════════ -->
+<div class="section">
+  <h2><span class="n">10</span>No domingo: transmitir o culto</h2>
+  <span class="who op">Operador</span> <span class="who admin">ou Administrador</span>
+  <p class="lead">Faça isto <b>10 minutos antes</b> do culto, no computador ligado ao som. Use o <b>Google Chrome</b>.</p>
+  <ol class="steps">
+    <li>Entre em <code>livetranslate.church/login</code> e clique em <span class="kbd">Abrir transmissão</span>.</li>
+    <li>O Chrome pergunta se o site pode usar o <b>microfone</b>. Clique em <b>Permitir</b>.</li>
+    <li>Em <span class="field">Microfone</span>, escolha a <b>entrada da mesa de som</b> (ou a interface USB) que capta o pregador.</li>
+    <li>Confira o <span class="field">Idioma que o pregador fala</span> e a lista <span class="field">Idiomas deste culto</span>.</li>
+    <li>Clique em <span class="kbd">Entrar no ar</span>.</li>
+  </ol>
+  <div class="row">
+    <div class="col">
+      <div class="mock">
+        <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">livetranslate.church/<b>broadcast</b>/sua-igreja</span></div>
+        <div class="scr">
+          <p style="font-family:Georgia,serif; font-size:15pt">Transmissão</p>
+          <p style="font-size:8pt; color:#6b6862; margin-bottom:3mm">Comece por aqui antes do culto. Sem senha — você já está logado.</p>
+          <div class="card">
+            <div class="lab">Microfone</div>
+            <div class="input">USB Audio CODEC (mesa de som) ▾</div>
+            <div class="lab">Idioma que o pregador fala</div>
+            <div class="input">br Português ▾</div>
+            <div class="lab">Idiomas deste culto</div>
+            <p style="font-size:9pt; margin-bottom:3mm">English · Español</p>
+            <div class="btn" style="display:block; text-align:center">Entrar no ar</div>
+          </div>
+        </div>
+        <div class="cap">Antes de entrar no ar (desenho)</div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="mock">
+        <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">livetranslate.church/<b>broadcast</b>/sua-igreja</span></div>
+        <div class="scr">
+          <p><span class="onair">● NO AR</span></p>
+          <div class="state green" style="margin-top:3mm">
+            <b>🎙️ Traduzindo</b>
+            <p style="font-size:8pt; margin:.5mm 0 0">Detector: fala</p>
+            <div class="meter"><i></i></div>
+          </div>
+          <div class="lab">Worship Sense</div>
+          <p><span class="pill sel">Automático</span><span class="pill">Sempre traduzindo</span><span class="pill">Sempre mutado</span></p>
+          <div class="lab" style="margin-top:2mm">Ouvintes agora</div>
+          <p><span class="pill">English · 4</span><span class="pill">Español · 2</span></p>
+          <div class="btn red" style="display:block; text-align:center; margin-top:3mm">Encerrar transmissão</div>
+        </div>
+        <div class="cap">No ar (desenho)</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h3 style="margin-top:0">Durante o culto</h3>
+  <table>
+    <tr><th style="width:30%">O que você vê</th><th>O que significa</th></tr>
+    <tr><td><span class="onair">● NO AR</span></td><td>A transmissão está ligada. <b>Deixe esta aba do Chrome aberta</b> até o fim do culto. Não feche o navegador nem deixe o computador hibernar.</td></tr>
+    <tr><td><div class="state green" style="margin:0; padding:1.5mm 3mm"><b>Traduzindo</b></div></td><td>Tem alguém falando: a tradução está saindo para os celulares.</td></tr>
+    <tr><td><div class="state amber" style="margin:0; padding:1.5mm 3mm"><b>Mutado — louvor</b></div></td><td>O sistema percebeu que é <b>música</b> e pausou a tradução. Quando a pregação começa, volta sozinho. Isso é o <b>Worship Sense</b>.</td></tr>
+    <tr><td>Barra do medidor</td><td>Mostra o volume que chega do microfone. Se ficar parada com o pregador falando, o microfone escolhido está errado.</td></tr>
+    <tr><td>Ouvintes agora</td><td>Quantas pessoas estão ouvindo em cada idioma.</td></tr>
+  </table>
+  <h3>Os três modos do Worship Sense</h3>
+  <ul>
+    <li><b>Automático</b> (padrão, recomendado): pausa no louvor e volta na pregação.</li>
+    <li><b>Sempre traduzindo</b>: use se o sistema estiver pausando a pregação por engano (ex.: fundo musical enquanto o pastor fala).</li>
+    <li><b>Sempre mutado</b>: pausa tudo, por exemplo num momento em que não se deve traduzir.</li>
+  </ul>
+  <p class="foot">Existe também um "Ajuste do detector" (fechado por padrão). Não mexa nele sem orientação da equipe do LiveTranslate.</p>
+
+  <h3>No fim do culto</h3>
+  <ol class="steps">
+    <li>Clique em <span class="kbd" style="background:#dc2626; color:#fff; border-color:#b91c1c">Encerrar transmissão</span>.</li>
+    <li>O sistema desliga as traduções, registra o culto e <b>gera os PDFs do sermão</b> automaticamente.</li>
+  </ol>
+  <div class="callout stop">
+    <b class="t">Não esqueça de encerrar</b>
+    Enquanto estiver "NO AR", o sistema continua traduzindo. Encerre sempre ao final. Se precisar entrar no ar de novo logo em seguida, é só clicar em Entrar no ar outra vez.
+  </div>
+  <div class="callout info">
+    <b class="t">Dica de som</b>
+    O melhor resultado vem de uma <b>saída da mesa de som</b> com a voz do pregador, e não de um microfone de notebook no fundo da igreja. Faça um teste num dia de ensaio: entre no ar, fale ao microfone e ouça pelo celular.
+  </div>
+</div>
+
+<!-- ═════════ 11 — CONGREGAÇÃO ═════════ -->
+<div class="section">
+  <h2><span class="n">11</span>O que a congregação vê no celular</h2>
+  <span class="who all">Congregação</span>
+  <p>Esta parte é para explicar aos visitantes (ou colocar num aviso). Ninguém precisa baixar aplicativo nem criar conta.</p>
+  <div class="row">
+    <div class="col" style="flex:0 0 60mm; text-align:center">
+      <img class="shot phone" src="img/ouvinte-1.jpg" style="margin:3mm auto">
+      <p class="foot">Tela inicial, com o logo da igreja</p>
+    </div>
+    <div class="col" style="flex:0 0 60mm; text-align:center">
+      <div class="phone"><div class="in">
+        <p style="text-align:center; font-weight:700; font-size:10pt">[ logo da igreja ]</p>
+        <p style="text-align:center; font-size:7pt; letter-spacing:.2em; color:#6b6862; margin-bottom:3mm">LIVE TRANSLATION</p>
+        <div class="card" style="padding:3mm; text-align:center">
+          <p style="font-weight:600">us English · <span style="color:#059669">Listening</span></p>
+          <p style="margin:2mm 0"><span class="btn" style="padding:1.5mm 5mm; font-size:8pt">Pause</span></p>
+          <p style="font-size:7.5pt; text-decoration:underline; color:#6b6862">Change language</p>
+        </div>
+        <div class="card" style="padding:3mm; font-size:8pt; line-height:1.45">
+          …and that is why the Lord tells us not to be afraid. Trust Him with all your heart, because He is faithful…
+        </div>
+      </div></div>
+      <p class="foot">Ouvindo: áudio + texto (desenho)</p>
+    </div>
+    <div class="col">
+      <ol class="steps">
+        <li>A pessoa aponta a <b>câmera do celular</b> para o QR code e toca no link que aparece.</li>
+        <li>Abre a página da igreja. Ela toca no <b>idioma</b> dela.</li>
+        <li>A tradução começa na hora: <b>áudio</b> (use fone de ouvido) e o <b>texto</b> logo abaixo, para quem prefere ler.</li>
+        <li>Durante o louvor aparece "Momento de louvor". A tradução volta sozinha na pregação.</li>
+        <li>Opcional: ela pode deixar o e-mail para <b>receber a pregação por escrito</b> depois do culto, no idioma dela.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="callout info">
+    <b class="t">Por que a primeira tela aparece em inglês?</b>
+    Antes de escolher o idioma, a página não sabe qual língua o visitante fala, então mostra "Choose your language" (escolha seu idioma). Depois do toque, toda a tela passa para o idioma escolhido.
+  </div>
+  <div class="callout warn">
+    <b class="t">O celular parou de tocar?</b>
+    Alguns celulares cortam o som quando a tela apaga ou quando se troca de aplicativo. Aparece o botão <b>"Toque para voltar o som"</b>: é só tocar. Recomende deixar a tela ligada e usar fone.
+  </div>
+</div>
+
+<!-- ═════════ 12 — DEPOIS DO CULTO ═════════ -->
+<div class="section">
+  <h2><span class="n">12</span>Depois do culto: sermões e histórico</h2>
+  <span class="who admin">Administrador</span> <span class="who op">Operador</span>
+  <h3>Sermões</h3>
+  <p>Depois que a transmissão é encerrada, a pregação vira <b>PDF</b>: um com as palavras originais do pregador e um para cada idioma traduzido, com o logo da igreja no topo.</p>
+  <img class="shot" src="img/sermoes.jpg">
+  <ul>
+    <li>Use os filtros <span class="field">Mês</span>, <span class="field">Data do culto</span> e <span class="field">Idioma</span> para achar um culto.</li>
+    <li>Clique no botão do idioma para baixar o PDF. <b>Original (pregador)</b> é a transcrição em português.</li>
+    <li><b>Por e-mail, automaticamente:</b> uns 10 minutos depois de encerrar, quem deixou o e-mail na página recebe o PDF no seu idioma. Os e-mails de Configurações (pastor/secretaria) recebem todos os PDFs do dia.</li>
+  </ul>
+  <h3>Cultos</h3>
+  <img class="shot" src="img/cultos-crop.jpg">
+  <p>Mostra cada culto transmitido: data, duração e, para cada idioma, quantos minutos foram traduzidos e o maior número de ouvintes ao mesmo tempo. Serve para saber quantas pessoas estão usando.</p>
+</div>
+
+<!-- ═════════ 13 — ASSINATURA ═════════ -->
+<div class="section">
+  <h2><span class="n">13</span>Aba Assinatura: o que fazer (e o que não fazer)</h2>
+  <span class="who admin">Administrador</span>
+  <p>Esta aba existe para igrejas que pagam. <b>A sua igreja está no plano gratuito combinado com o LiveTranslate</b>, então aqui a regra é simples:</p>
+  <img class="shot" src="img/assinatura.jpg">
+  <table>
+    <tr><th style="width:38%">Botão</th><th>O que fazer</th></tr>
+    <tr><td><span class="kbd">Assinar</span> (Starter / Growth)</td><td><b style="color:#b91c1c">Não clique.</b> Abriria um pagamento com cartão.</td></tr>
+    <tr><td><span class="kbd">Adicionar 10 horas extras</span></td><td><b style="color:#b91c1c">Não clique.</b> É uma compra avulsa.</td></tr>
+    <tr><td><i>Cancelar meu teste grátis</i></td><td><b style="color:#b91c1c">Não clique.</b> Isso desativa a conta e a página de tradução da igreja.</td></tr>
+    <tr><td>"Faltam N dias do seu mês grátis"</td><td>Pode ignorar. A equipe do LiveTranslate estende o acesso.</td></tr>
+    <tr><td>"Horas de tradução neste mês"</td><td>Só informativo. Se aparecer aviso de limite, fale com a gente.</td></tr>
+  </table>
+  <div class="callout ok">
+    <b class="t">Resumo</b>
+    Nesta aba, apenas olhe. Qualquer dúvida sobre acesso, idiomas ou horas: <b>contact@jcsolutionsus.com</b>.
+  </div>
+</div>
+
+<!-- ═════════ 14 — CHECKLIST ═════════ -->
+<div class="section s14">
+  <h2><span class="n">14</span>Lista de conferência e problemas comuns</h2>
+  <style>.s14 td{padding:1.3mm 2.5mm;font-size:9.1pt} .s14 .check li{margin:.6mm 0}</style>
+  <div class="row">
+    <div class="col">
+      <h3 style="margin-top:0">Cadastro (uma vez só)</h3>
+      <ul class="check">
+        <li>Conta criada em <code>livetranslate.church/?lang=pt</code></li>
+        <li>E-mail confirmado com o código</li>
+        <li>Idioma do orador = <b>Português</b> (já vem marcado)</li>
+        <li>Nome e logo enviados (Configurações)</li>
+        <li>Idiomas ligados e pedido de liberação enviado ao LiveTranslate</li>
+        <li>Cartaz em PDF impresso e testado com o celular</li>
+        <li>Operador convidado (se houver)</li>
+        <li>Um teste de transmissão feito num dia de ensaio</li>
+      </ul>
+    </div>
+    <div class="col">
+      <h3 style="margin-top:0">Todo domingo (operador)</h3>
+      <ul class="check">
+        <li>Computador ligado à mesa, Chrome aberto</li>
+        <li>Abrir transmissão → microfone certo</li>
+        <li>Entrar no ar 10 min antes</li>
+        <li>QR no telão antes do culto</li>
+        <li>Aba aberta o culto todo; computador sem hibernar</li>
+        <li>Encerrar transmissão no final</li>
+      </ul>
+    </div>
+  </div>
+  <h3>Problemas comuns</h3>
+  <table>
+    <tr><th style="width:38%">Problema</th><th>Solução</th></tr>
+    <tr><td>O site está em inglês</td><td>Abra <code>livetranslate.church/?lang=pt</code> ou clique em <span class="kbd">PT</span> no topo.</td></tr>
+    <tr><td>O código de confirmação não chegou</td><td>Veja no spam e em "Promoções". Clique em "Enviar o código de novo". Ou use "Continuar com o Google".</td></tr>
+    <tr><td>"Esse link já está em uso"</td><td>Outra igreja já usa esse link. Acrescente a cidade ou o bairro.</td></tr>
+    <tr><td>Não consigo ligar mais idiomas</td><td>Limite da conta nova. Avise o LiveTranslate quais idiomas quer: nós liberamos.</td></tr>
+    <tr><td>O logo não entra</td><td>Use PNG ou JPG com menos de 2 MB.</td></tr>
+    <tr><td>"Precisa da permissão do microfone"</td><td>Clique no cadeado ao lado do endereço no Chrome → Microfone → Permitir. Recarregue a página.</td></tr>
+    <tr><td>Medidor parado com o pastor falando</td><td>Escolha outra opção em "Microfone" (a entrada da mesa).</td></tr>
+    <tr><td>Tradução pausada na pregação</td><td>Mude o Worship Sense para "Sempre traduzindo". Volte para "Automático" no próximo louvor, se quiser.</td></tr>
+    <tr><td>Visitante diz que abriu "Igreja não encontrada"</td><td>O QR ou o link estão errados. Baixe o cartaz de novo pelo painel.</td></tr>
+    <tr><td>O operador não recebeu o convite</td><td>O sistema não manda e-mail: copie o link em Equipe e envie pelo WhatsApp.</td></tr>
+  </table>
+  <div class="callout">
+    <b class="t">Precisa de ajuda?</b>
+    Escreva para <b>contact@jcsolutionsus.com</b> com o nome da igreja e o link dela (ex.: livetranslate.church/sua-igreja).
+  </div>
+</div>
+
+</body>
+</html>

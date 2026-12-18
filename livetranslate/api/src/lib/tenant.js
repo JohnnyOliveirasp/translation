@@ -31,6 +31,31 @@ export async function churchPublic(slug) {
   };
 }
 
+/** Idiomas desta igreja em que quem fala é o CELULAR do ouvinte (0020), em vez da voz de IA.
+ *  Cache de 15 s (o painel muda e vale no próximo ouvinte). Banco falhou / função não existe → vale o
+ *  último valor conhecido; sem nenhum, lista vazia = tudo com voz de IA, como sempre foi.
+ *  PHONE_VOICE_LANGS=es,fr força a lista no teste local. */
+const vozCelularCache = new Map();
+/** Entrou no ar: relê do banco — o operador pode ter trocado a voz segundos antes. */
+export const esquecerVozCelular = slug => vozCelularCache.delete(String(slug || '').toLowerCase());
+export async function idiomasVozCelular(slug) {
+  if (process.env.PHONE_VOICE_LANGS) return process.env.PHONE_VOICE_LANGS.split(',').map(s => s.trim()).filter(Boolean);
+  const s = String(slug || '').toLowerCase();
+  const c = vozCelularCache.get(s);
+  if (c && Date.now() - c.em < 15000) return c.lista;
+  let lista = c?.lista ?? [];
+  try {
+    const r = await fetch(`${SUPA_URL}/rest/v1/rpc/church_phone_voice`, {
+      method: 'POST', signal: AbortSignal.timeout(3000),
+      headers: { apikey: ANON, Authorization: `Bearer ${ANON}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_slug: s }),
+    });
+    if (r.ok) { const v = await r.json(); if (Array.isArray(v)) lista = v; }
+  } catch {}
+  vozCelularCache.set(s, { em: Date.now(), lista });
+  return lista;
+}
+
 /** Logo da igreja (bytes do bucket público `logos`) para o cabeçalho do PDF do sermão. */
 export async function churchLogo(slug) {
   const church = await churchPublic(slug);
@@ -54,7 +79,10 @@ export async function requireMember(req, slug) {
 
   // Consulta COM O TOKEN DO USUÁRIO: a RLS só devolve as igrejas dele.
   const q = new URL(`${SUPA_URL}/rest/v1/memberships`);
-  q.searchParams.set('select', 'role,churches(id,slug,name,livekit_room,speaker_lang,status,private_mode,trial_ends_at)');
+  q.searchParams.set('select', 'role,churches(id,slug,name,livekit_room,speaker_lang,status,private_mode,trial_ends_at,no_expiry)');
+  // Só os vínculos DELE: para o admin da plataforma a RLS devolve os de todo mundo, e o vínculo de
+  // outra pessoa fazia ele parecer membro comum (sem viaPlataforma) — 16/12, barrava no teste vencido.
+  q.searchParams.set('user_id', `eq.${user.id}`);
   const m = await fetch(q, { headers: { apikey: ANON, Authorization: `Bearer ${token}` } });
   if (!m.ok) return { error: 'membership lookup failed', status: 403 };
   const rows = await m.json();
@@ -66,7 +94,7 @@ export async function requireMember(req, slug) {
     const pa = await fetch(`${SUPA_URL}/rest/v1/platform_admins?select=user_id&limit=1`, { headers: { apikey: ANON, Authorization: `Bearer ${token}` } });
     const ehPlataforma = pa.ok && (await pa.json()).length > 0;
     if (ehPlataforma) {
-      const c = await fetch(`${SUPA_URL}/rest/v1/churches?select=id,slug,name,livekit_room,speaker_lang,status,private_mode,trial_ends_at&slug=eq.${encodeURIComponent(String(slug || '').toLowerCase())}&limit=1`,
+      const c = await fetch(`${SUPA_URL}/rest/v1/churches?select=id,slug,name,livekit_room,speaker_lang,status,private_mode,trial_ends_at,no_expiry&slug=eq.${encodeURIComponent(String(slug || '').toLowerCase())}&limit=1`,
         { headers: { apikey: ANON, Authorization: `Bearer ${token}` } });
       const igreja = c.ok ? (await c.json())[0] : null;
       if (igreja) hit = { role: 'admin', churches: igreja, viaPlataforma: true };
@@ -87,6 +115,7 @@ export async function requireMember(req, slug) {
       privateMode: !!hit.churches.private_mode,
       status: hit.churches.status,
       trialEndsAt: hit.churches.trial_ends_at ?? null,
+      noExpiry: !!hit.churches.no_expiry,
     },
     viaPlataforma: !!hit.viaPlataforma,
   };
@@ -96,6 +125,7 @@ export async function requireMember(req, slug) {
  *  O admin da plataforma passa (abre qualquer igreja para testar/ajudar). */
 export function acessoVencido(auth) {
   if (auth?.viaPlataforma) return false;
+  if (auth?.church?.noExpiry) return false;   // 0019: "não expira" ligado pelo admin da plataforma
   const c = auth?.church;
   return c?.status === 'trial' && !!c.trialEndsAt && Date.parse(c.trialEndsAt) <= Date.now();
 }

@@ -21,11 +21,13 @@
 import { readFileSync, existsSync, mkdirSync, writeFileSync, readdirSync } from 'node:fs';
 import { inflateSync, deflateSync } from 'node:zlib';
 import { htmlParaPdf } from './pdf-chromium.js';
+import { resumirSermao, paragrafosDoResumo } from './sermon-summary.js';
 
 const LARGURA = 595.28, ALTURA = 841.89;
 const MARGEM_X = 56, MARGEM_TOPO = 72, MARGEM_BASE = 56;
 const CORPO_TAM = 11, CORPO_ALT = 16, TITULO_TAM = 20;
 const RECUO_VERSO = 24;                 // recuo (dos dois lados) do parágrafo de versículo
+const TITULO_SECAO = 13, RECUO_ITEM = 20; // seção de estudo (resumo + perguntas) no fim do PDF
 const COR_CARTAO = [0.059, 0.090, 0.165]; // slate-900, o mesmo cartão escuro do site
 
 const IDIOMA_NOME = {
@@ -116,7 +118,8 @@ const SEM_ESPACO = new Set(['zh-Hans', 'ja']);   // escrita sem espaço entre pa
 const CJK = '　-鿿가-힯＀-￯';
 
 export function paragrafos(linhas, lang = 'en') {
-  let texto = linhas.join('').replace(/\s+/g, ' ').trim();
+  // espaço antes de pontuação: o tradutor às vezes manda o ponto final num trecho separado
+  let texto = linhas.join('').replace(/\s+/g, ' ').replace(lang === 'fr' ? / ([.,…])/g : / ([.,!?;:…])/g, '$1').trim();   // francês usa espaço antes de ! ? ; :
   // lerLog cola cada fragmento com um espaço; em chinês/japonês isso abria buracos no texto
   if (SEM_ESPACO.has(lang)) texto = texto.replace(new RegExp(`(?<=[${CJK}]) (?=[${CJK}])`, 'g'), '');
   // parágrafo por número de caracteres: um ideograma carrega o que ~2,5 letras carregam
@@ -301,7 +304,7 @@ function cartao(x, y, w, h, r, [cr, cg, cb]) {
     `${f(x)} ${f(y + r - k)} ${f(x + r - k)} ${f(y)} ${f(x + r)} ${f(y)} c f\n`;
 }
 
-export function gerarPdf({ igreja, data, lang, paragrafos: pars, destino, logo = null }) {
+export function gerarPdf({ igreja, data, lang, paragrafos: pars, destino, logo = null, estudo = [] }) {
   const larguraUtil = LARGURA - 2 * MARGEM_X;
   const subtitulo = subtituloDe(lang, data);
   const rodape = RODAPE[lang] ?? RODAPE['en'];
@@ -331,7 +334,34 @@ export function gerarPdf({ igreja, data, lang, paragrafos: pars, destino, logo =
   const regua = { y };            // linha fina sob o cabeçalho (página 1)
   y -= 26;
 
-  for (const par of pars) {
+  for (const par of [...pars, ...estudo]) {
+    // Seção de estudo (sermon-summary.js): página nova, títulos em negrito, itens com marcador/número
+    if (par.quebra) { if (textos.length) novaPagina(); continue; }
+    if (par.titulo) {
+      // Helvetica-Bold é mais larga que a tabela W (regular): quebra com folga de 12%
+      const linhasT = quebrar(par.texto, TITULO_SECAO, larguraUtil * 0.88);
+      if (y < MARGEM_BASE + CORPO_ALT * 4) novaPagina();   // título não fica sozinho no pé da página
+      if (y < ALTURA - MARGEM_TOPO - 1) y -= 8;
+      for (const linha of linhasT) {
+        textos.push({ x: MARGEM_X, y, texto: linha, tam: TITULO_SECAO, fonte: '/F2', tw: 0, cinza: 0 });
+        y -= TITULO_SECAO + 5;
+      }
+      y -= 4;
+      continue;
+    }
+    if (par.item) {
+      const marca = par.num ? `${par.num}.` : '•';
+      const larg = larguraUtil - RECUO_ITEM;
+      const linhasI = quebrar(par.texto, CORPO_TAM, larg);
+      linhasI.forEach((linha, idx) => {
+        if (y < MARGEM_BASE + CORPO_ALT) novaPagina();
+        if (idx === 0) textos.push({ x: MARGEM_X + 2, y, texto: marca, tam: CORPO_TAM, fonte: par.num ? '/F2' : '/F1', tw: 0, cinza: 0.35 });
+        textos.push({ x: MARGEM_X + RECUO_ITEM, y, texto: linha, tam: CORPO_TAM, fonte: '/F1', tw: 0, cinza: 0 });
+        y -= CORPO_ALT;
+      });
+      y -= CORPO_ALT * (par.num ? 0.6 : 0.3);
+      continue;
+    }
     const recuo = par.verso ? RECUO_VERSO : 0;
     const larg = larguraUtil - 2 * recuo;
     const fonte = par.verso ? '/F3' : '/F1';
@@ -493,14 +523,14 @@ function logoDataUri(logo) {
 }
 
 // exportada também para pré-visualização (teste visual em imagem)
-export function htmlSermao({ igreja, data, lang, pars, logo }) {
+export function htmlSermao({ igreja, data, lang, pars, logo, estudo = [] }) {
   const rtl = lang === 'ar';
   const fonte = FONTES[lang] ? `${FONTES[lang]}, ${FONTE_BASE}` : FONTE_BASE;
   const uri = logoDataUri(logo);
   const topo = uri
     ? `<div class="logo${logo.isLight ? ' cartao' : ''}"><img src="${uri}" alt=""></div>`
     : `<h1>${escHtml(igreja)}</h1>`;
-  const corpo = pars.map(p => `<p${p.verso ? ' class="verso"' : ''}>${escHtml(p.texto)}</p>`).join('\n');
+  const corpo = pars.map(p => `<p${p.verso ? ' class="verso"' : ''}>${escHtml(p.texto)}</p>`).join('\n') + htmlEstudo(estudo);
   return `<!doctype html>
 <html lang="${lang}" dir="${rtl ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>${escHtml(igreja)}</title><style>
 @page { size: A4; margin: 72pt 56pt 56pt 56pt; }
@@ -515,6 +545,12 @@ h1 { font-size: 20pt; line-height: 24pt; margin: 0; font-weight: bold; }
 .regua { border: 0; border-top: 0.6pt solid #c7c7c7; margin: 6pt 0 26pt; }
 p { margin: 0 0 8.8pt; text-align: justify; orphans: 2; widows: 2; }
 p.verso { margin: 3pt 24pt 12pt; position: relative; ${SEM_ITALICO.has(lang) ? 'color: #333;' : 'font-style: italic;'} }
+.estudo { break-before: page; }
+.estudo h2 { font-size: 13pt; line-height: 17pt; margin: 8pt 0 6pt; break-after: avoid; }
+.estudo p { text-align: start; }
+.estudo ul, .estudo ol { margin: 0 0 8pt; padding-${rtl ? 'right' : 'left'}: 20pt; }
+.estudo li { margin: 0 0 5pt; }
+.estudo ol li { margin-bottom: 9pt; }
 p.verso::before { content: ''; position: absolute; top: 3pt; bottom: 3pt; ${rtl ? 'right' : 'left'}: -15pt; width: 2pt; background: #b8b8b8; }
 </style></head><body>
 <header>${topo}<div class="sub">${escHtml(subtituloDe(lang, data))}</div></header>
@@ -523,14 +559,34 @@ ${corpo}
 </body></html>`;
 }
 
+/** Seção de estudo (resumo + perguntas) no HTML: mesmos blocos do gerador nativo. */
+function htmlEstudo(estudo) {
+  if (!estudo?.length) return '';
+  let html = '', lista = null;
+  const fecha = () => { if (lista) { html += `</${lista}>`; lista = null; } };
+  for (const p of estudo) {
+    if (p.quebra) continue;
+    if (p.item) {
+      const tipo = p.num ? 'ol' : 'ul';
+      if (lista !== tipo) { fecha(); html += `<${tipo}>`; lista = tipo; }
+      html += `<li>${escHtml(p.texto)}</li>`;
+      continue;
+    }
+    fecha();
+    html += p.titulo ? `<h2>${escHtml(p.texto)}</h2>` : `<p>${escHtml(p.texto)}</p>`;
+  }
+  fecha();
+  return `\n<section class="estudo">${html}</section>`;
+}
+
 function rodapeHtml(lang) {
   const fonte = FONTES[lang] ? `${FONTES[lang]}, ${FONTE_BASE}` : FONTE_BASE;
   return `<div style="width:100%;text-align:center;font-family:${fonte.replace(/"/g, "'")};font-size:8.5pt;color:#737373;padding:0 56pt 22pt;" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">`
     + `${escHtml(RODAPE[lang] ?? RODAPE.en)}&nbsp;&nbsp;&nbsp;·&nbsp;&nbsp;&nbsp;<span class="pageNumber"></span>/<span class="totalPages"></span></div>`;
 }
 
-async function gerarPdfChromium({ igreja, data, lang, paragrafos: pars, destino, logo = null }) {
-  const pdf = await htmlParaPdf(htmlSermao({ igreja, data, lang, pars, logo }), { rodape: rodapeHtml(lang) });
+async function gerarPdfChromium({ igreja, data, lang, paragrafos: pars, destino, logo = null, estudo = [] }) {
+  const pdf = await htmlParaPdf(htmlSermao({ igreja, data, lang, pars, logo, estudo }), { rodape: rodapeHtml(lang) });
   mkdirSync(destino.slice(0, destino.lastIndexOf('/')), { recursive: true });
   writeFileSync(destino, pdf);
   const contagens = [...pdf.toString('latin1').matchAll(/\/Count (\d+)/g)].map(m => +m[1]);
@@ -546,20 +602,29 @@ async function gerarPdfChromium({ igreja, data, lang, paragrafos: pars, destino,
 
 /** Gera todos os PDFs do culto de hoje desta igreja (original + cada idioma).
  *  `logo` (opcional) = { buf, isLight } — vem do bucket público via tenant.churchLogo. */
-export async function gerarSermao(slug, igrejaNome, dia = new Date().toISOString().slice(0, 10), logo = null, orador = 'en') {
+export async function gerarSermao(slug, igrejaNome, dia = new Date().toISOString().slice(0, 10), logo = null, orador = 'en', { resumos = false, log = null } = {}) {
   const chave = dia.replace(/-/g, '');
   const feitos = [];
 
-  const original = `logs/sermao-${slug}-${chave}.log`;
-  const pares = [['__orig__', original]];
-  try {
-    for (const f of readdirSync('logs')) {
-      const m = f.match(new RegExp(`^traducao-${slug}-(.+)-${chave}\\.log$`));
-      if (m) pares.push([m[1], `logs/${f}`]);
+  // Fase 2 (16/12): com `resumos`, cada idioma ganha a seção de estudo (resumo, pontos, versículos,
+  // perguntas para a célula) numa página no fim. As chamadas ao Gemini vão em paralelo, antes de desenhar.
+  const estudos = new Map();
+  if (resumos) {
+    const tarefas = [];
+    for (const [lang, caminho] of listarLogs(slug, chave)) {
+      const linhas = lerLog(caminho);
+      if (linhas.length < 20) continue;
+      const codigo = lang === '__orig__' ? (orador || 'en') : lang;
+      const texto = paragrafos(linhas, codigo).map(p => p.texto).join('\n');
+      tarefas.push(resumirSermao({ texto, lang: codigo }).then(r => {
+        log?.(`RESUMO ${lang === '__orig__' ? 'original' : lang}: ${r.motivo}${r.ms ? ` ${r.ms} ms` : ''}${r.tokensEntrada ? ` tokens=${r.tokensEntrada}/${r.tokensSaida}` : ''}${r.modelo ? ` modelo=${r.modelo}` : ''}`);
+        if (r.resumo) estudos.set(lang, paragrafosDoResumo(r.resumo));
+      }));
     }
-  } catch { /* sem pasta de logs ainda */ }
+    await Promise.all(tarefas);
+  }
 
-  for (const [lang, caminho] of pares) {
+  for (const [lang, caminho] of listarLogs(slug, chave)) {
     const linhas = lerLog(caminho);
     if (linhas.length < 20) continue;                 // trecho curto demais: não vira sermão
     const codigo = lang === '__orig__' ? (orador || 'en') : lang;
@@ -567,9 +632,10 @@ export async function gerarSermao(slug, igrejaNome, dia = new Date().toISOString
     if (!pars.length) continue;
     const etiqueta = lang === '__orig__' ? 'original' : lang;
     const destino = `sermons/${slug}/${chave}-${etiqueta}.pdf`;
-    const args = { igreja: igrejaNome || slug, data: dia, lang: codigo, paragrafos: pars, destino, logo };
+    const estudo = estudos.get(lang) ?? [];
+    const args = { igreja: igrejaNome || slug, data: dia, lang: codigo, paragrafos: pars, destino, logo, estudo };
     let info;
-    if (usarChromium(codigo, pars)) {
+    if (usarChromium(codigo, [...pars, ...estudo.filter(p => p.texto)])) {
       try {
         info = { ...(await gerarPdfChromium(args)), motor: 'chromium' };
       } catch (e) {
@@ -580,7 +646,32 @@ export async function gerarSermao(slug, igrejaNome, dia = new Date().toISOString
     } else {
       info = { ...gerarPdf(args), motor: 'nativo' };
     }
-    feitos.push({ lang: etiqueta, codigo, arquivo: destino, ...info });
+    feitos.push({ lang: etiqueta, codigo, arquivo: destino, ...info, resumo: estudo.length > 0 });
   }
   return feitos;
+}
+
+/** Logs do culto: [['__orig__', caminho], [lang, caminho]…]. */
+function listarLogs(slug, chave) {
+  const pares = [['__orig__', `logs/sermao-${slug}-${chave}.log`]];
+  try {
+    for (const f of readdirSync('logs')) {
+      const m = f.match(new RegExp(`^traducao-${slug}-(.+)-${chave}\\.log$`));
+      if (m) pares.push([m[1], `logs/${f}`]);
+    }
+  } catch { /* sem pasta de logs ainda */ }
+  return pares;
+}
+
+// Resumos em andamento por igreja: o e-mail (sermon-mail.js) espera terminar antes de anexar.
+export const resumosPendentes = new Map();   // slug → Promise
+
+/** Depois do End broadcast: refaz os PDFs JÁ gerados, agora com a seção de estudo. Em segundo
+ *  plano — o operador não espera. Se falhar, os PDFs sem resumo continuam lá. */
+export function anexarResumos(slug, igrejaNome, dia, logo, orador, log = null) {
+  const p = gerarSermao(slug, igrejaNome, dia, logo, orador, { resumos: true, log })
+    .catch(e => { log?.(`RESUMO FALHOU: ${e?.message ?? e}`); return []; })
+    .finally(() => { if (resumosPendentes.get(slug) === p) resumosPendentes.delete(slug); });
+  resumosPendentes.set(slug, p);
+  return p;
 }

@@ -3,18 +3,17 @@ import { Check, ExternalLink, Loader2 } from 'lucide-react';
 import { supabase, type Church } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth';
 import { useLang } from '../../i18n';
-import { PLAN_LIMITS } from '../../lib/languages';
+import { TIER_IDS, mergeTiers, planName, isTier, type TierId, type Tiers } from '../../lib/plans';
 import { ErrorMsg } from '../auth/ui';
 
 /**
  * Aba ASSINATURA da igreja — Stripe com duas contas (HANDOFF §23).
  * - Sem assinatura: escolhe o plano e vai para a tela de pagamento do Stripe (POST /api/billing/checkout).
  * - Com assinatura: "Gerenciar" abre o Customer Portal (POST /api/billing/portal) — cartão, faturas, cancelar.
- * - A moeda vem do país da igreja (billing_currency); preço BRL pode estar pendente (plan_prices).
+ * - A moeda vem do país da igreja (billing_currency). Planos por idioma (0022): preço e horas vêm de plan_tiers.
  */
 
 type Payment = { id: number; amount_cents: number; currency: string; paid_at: string; hosted_url: string | null };
-type Prices = Record<string, { usd: number | null; brl: number | null }>;
 type Usage = { plan: string; cap_hours: number | null; used_hours: number; pack_hours_left: number; tolerance: number; blocked: boolean };
 type PackCfg = { hours: number; usd: number | null; brl: number | null; valid_months: number };
 const CONTACT = 'mailto:johnny.oliveira@jcsolutionsus.com?subject=LiveTranslate';
@@ -28,11 +27,11 @@ async function authHeaders(): Promise<Record<string, string>> {
 export default function Billing({ church }: { church: Church }) {
   const { t, lang } = useLang();
   const { refresh } = useAuth();
-  const [prices, setPrices] = useState<Prices>({});
+  const [tiers, setTiers] = useState<Tiers | null>(null);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [pack, setPack] = useState<PackCfg | null>(null);
-  const [plan, setPlan] = useState<'starter' | 'growth'>(church.plan === 'growth' ? 'growth' : 'starter');
+  const [plan, setPlan] = useState<TierId>(isTier(church.plan) ? church.plan : church.plan === 'growth' ? 'l5' : 'l2');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -44,7 +43,7 @@ export default function Billing({ church }: { church: Church }) {
   const date = (d: string | null) => d ? new Date(d).toLocaleDateString(loc, { dateStyle: 'medium' }) : '—';
 
   useEffect(() => {
-    supabase.rpc('plan_prices').then(({ data }) => setPrices((data ?? {}) as Prices));
+    supabase.rpc('plan_tiers').then(({ data }) => setTiers(mergeTiers(data)));
     supabase.rpc('usage_summary', { p_church: church.id }).then(({ data }) => setUsage((data ?? null) as Usage | null));
     supabase.rpc('hour_pack_config').then(({ data }) => setPack((data ?? null) as PackCfg | null));
     supabase.from('payments').select('id, amount_cents, currency, paid_at, hosted_url').eq('church_id', church.id).order('paid_at', { ascending: false }).limit(24)
@@ -103,13 +102,13 @@ export default function Billing({ church }: { church: Church }) {
         {/* situação atual */}
         <div className="rounded-2xl border border-black/[0.08] bg-white p-6">
           <p className="text-xs font-medium text-muted">{t('ad.plan')}</p>
-          <p className="mt-1 font-serif text-2xl capitalize">{church.status === 'trial' ? t('ad.planTrial') : church.plan}</p>
+          <p className="mt-1 font-serif text-2xl">{church.status === 'trial' ? t('ad.planTrial') : planName(church.plan, lang)}</p>
           <dl className="mt-5 grid grid-cols-2 gap-y-3 text-sm">
             <dt className="text-muted">{t('ad.status')}</dt><dd>{t('ad.status.' + church.status)}</dd>
             <dt className="text-muted">{church.status === 'active' ? (church.cancel_at_period_end ? t('ad.endsOn') : t('ad.renewsOn')) : church.status === 'trial' ? t('ad.trialEnds') : t('ad.accessUntil')}</dt>
-            <dd>{date(ends)}</dd>
+            <dd>{church.no_expiry && church.status === 'trial' ? t('ne.none') : date(ends)}</dd>
           </dl>
-          {church.status === 'trial' && daysLeft !== null && !subscribed && (
+          {church.status === 'trial' && daysLeft !== null && !subscribed && !church.no_expiry && (
             <p className="mt-4 rounded-xl bg-black/[0.04] px-4 py-3 text-sm">{t('ad.trialLeft').replace('{n}', String(daysLeft))}</p>
           )}
           {church.cancel_at_period_end && <p className="mt-4 text-xs text-amber-700">{t('ad.cancelScheduled')}</p>}
@@ -140,23 +139,24 @@ export default function Billing({ church }: { church: Church }) {
             <>
               <p className="text-xs font-medium text-muted">{t('ad.choosePlan')}</p>
               <div className="mt-3 grid gap-2">
-                {(['starter', 'growth'] as const).map(p => {
-                  const cents = prices[p]?.[cur as 'usd' | 'brl'] ?? null;
+                {TIER_IDS.map(p => {
+                  const cents = tiers?.[p][cur as 'usd' | 'brl'] ?? null;
+                  const hours = tiers?.[p].hours[cur as 'usd' | 'brl'] ?? null;
                   const on = plan === p;
                   return (
-                    <button key={p} type="button" onClick={() => setPlan(p)}
+                    <button key={p} type="button" onClick={() => setPlan(p)} data-testid={'plano-' + p}
                       className={`flex items-center justify-between rounded-xl border px-4 py-3 text-left text-sm transition-colors ${on ? 'border-ink bg-ink text-white' : 'border-black/10 bg-white hover:border-ink'}`}>
-                      <span><span className="font-medium capitalize">{p}</span><span className={`ml-2 text-xs ${on ? 'text-white/70' : 'text-muted'}`}>{t('ad.langsIncluded').replace('{n}', String(PLAN_LIMITS[p]))}</span></span>
+                      <span><span className="font-medium">{planName(p, lang)}</span>{hours !== null && <span className={`ml-2 text-xs ${on ? 'text-white/70' : 'text-muted'}`}>{t('ad.hoursIncluded').replace('{n}', String(hours))}</span>}</span>
                       <span className="flex items-center gap-2">{cents !== null ? <span>{money(cents)}<span className={`text-xs ${on ? 'text-white/70' : 'text-muted'}`}>{t('ad.perMonth')}</span></span> : <span className="text-xs">—</span>}{on && <Check className="h-4 w-4" />}</span>
                     </button>
                   );
                 })}
               </div>
-              {prices[plan]?.[cur as 'usd' | 'brl'] == null && Object.keys(prices).length > 0 ? (
+              {tiers && tiers[plan][cur as 'usd' | 'brl'] == null ? (
                 <p className="mt-4 text-sm text-muted">{t('ad.priceSoon')} <a href={CONTACT} className="underline underline-offset-4">{t('ad.contactUs')}</a></p>
               ) : (
                 <>
-                  <button onClick={() => go('checkout')} disabled={busy || !Object.keys(prices).length} className="mt-4 inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm text-white disabled:opacity-60">
+                  <button onClick={() => go('checkout')} disabled={busy || !tiers} className="mt-4 inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm text-white disabled:opacity-60">
                     {busy && <Loader2 className="h-4 w-4 animate-spin" />} {t('ad.subscribe')}
                   </button>
                   <p className="mt-3 text-[11px] text-muted">{t('ad.subscribeHint')}</p>

@@ -161,3 +161,24 @@ export function listenerStrings(code: string | null | undefined): ListenerString
   if (!code) return L['en'];
   return L[code] ?? L[code.split('-')[0]] ?? L['en'];
 }
+
+/** Idioma com VOZ DO CELULAR (0020): `dica` enquanto ouve; `semVoz` se o aparelho não tem voz nesse idioma. */
+const VOZ: Record<string, { dica: string; semVoz: string }> = {
+  'en': { dica: 'Your phone is reading the translation aloud. Keep this screen open.', semVoz: 'Your phone has no voice for this language. Follow the translation in the text below.' },
+  'es': { dica: 'Tu teléfono lee la traducción en voz alta. Mantén esta pantalla abierta.', semVoz: 'Tu teléfono no tiene voz para este idioma. Sigue la traducción en el texto de abajo.' },
+  'pt-BR': { dica: 'Seu celular está lendo a tradução em voz alta. Deixe esta tela aberta.', semVoz: 'Seu celular não tem voz para este idioma. Acompanhe a tradução no texto abaixo.' },
+  'fr': { dica: 'Votre téléphone lit la traduction à voix haute. Gardez cet écran ouvert.', semVoz: 'Votre téléphone n’a pas de voix pour cette langue. Suivez la traduction dans le texte ci-dessous.' },
+  'de': { dica: 'Ihr Handy liest die Übersetzung vor. Lassen Sie diesen Bildschirm geöffnet.', semVoz: 'Ihr Handy hat keine Stimme für diese Sprache. Lesen Sie die Übersetzung unten im Text mit.' },
+  'it': { dica: 'Il tuo telefono legge la traduzione ad alta voce. Tieni aperta questa schermata.', semVoz: 'Il tuo telefono non ha una voce per questa lingua. Segui la traduzione nel testo qui sotto.' },
+  'nl': { dica: 'Uw telefoon leest de vertaling voor. Houd dit scherm open.', semVoz: 'Uw telefoon heeft geen stem voor deze taal. Volg de vertaling in de tekst hieronder.' },
+  'zh-Hans': { dica: '您的手机正在朗读翻译。请保持此页面打开。', semVoz: '您的手机没有该语言的语音。请阅读下方的翻译文字。' },
+  'ko': { dica: '휴대폰이 번역을 소리 내어 읽어 줍니다. 이 화면을 켜 두세요.', semVoz: '휴대폰에 이 언어의 음성이 없습니다. 아래 글로 번역을 따라가 주세요.' },
+  'ja': { dica: 'スマートフォンが翻訳を読み上げます。この画面を開いたままにしてください。', semVoz: 'お使いの端末にはこの言語の音声がありません。下の文字で翻訳をご覧ください。' },
+  'ru': { dica: 'Телефон читает перевод вслух. Не закрывайте этот экран.', semVoz: 'На телефоне нет голоса для этого языка. Следите за переводом в тексте ниже.' },
+  'uk': { dica: 'Телефон читає переклад уголос. Не закривайте цей екран.', semVoz: 'На телефоні немає голосу для цієї мови. Стежте за перекладом у тексті нижче.' },
+  'ar': { dica: 'يقرأ هاتفك الترجمة بصوت عالٍ. أبقِ هذه الشاشة مفتوحة.', semVoz: 'لا يوجد في هاتفك صوت لهذه اللغة. تابع الترجمة في النص أدناه.' },
+  'hi': { dica: 'आपका फ़ोन अनुवाद पढ़कर सुना रहा है। यह स्क्रीन खुली रखें।', semVoz: 'आपके फ़ोन में इस भाषा की आवाज़ नहीं है। नीचे लिखा अनुवाद पढ़ें।' },
+  'vi': { dica: 'Điện thoại đang đọc to bản dịch. Hãy giữ màn hình này mở.', semVoz: 'Điện thoại của bạn không có giọng đọc cho ngôn ngữ này. Hãy theo dõi bản dịch bên dưới.' },
+  'fil': { dica: 'Binabasa nang malakas ng iyong telepono ang salin. Panatilihing bukas ang screen na ito.', semVoz: 'Walang boses para sa wikang ito ang iyong telepono. Sundan ang salin sa teksto sa ibaba.' },
+};
+export const phoneVoiceStrings = (code: string | null | undefined) => VOZ[code ?? 'en'] ?? VOZ['en'];

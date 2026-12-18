@@ -5,25 +5,30 @@
 //   set -a; . .env.local; set +a; node scripts/stripe-setup.mjs .env.local
 //
 // Para cada conta com STRIPE_<X>_SECRET_KEY no ambiente:
-//   - produto por plano (starter / growth), achado por metadata.lt_plan
+//   - produto por plano (l2, l3, l4, l5, unlimited), achado por metadata.lt_plan
 //   - preço mensal por plano×moeda, achado por lookup_key `lt_<plano>_<moeda>_month`
-//     (BRL só é criado se STRIPE_BR_AMOUNT_STARTER / _GROWTH existirem — Johnny ainda vai negociar)
+//     (a API acha o preço pelo lookup_key; não precisa mais de STRIPE_<X>_PRICE_* no env)
+//   - Customer Portal com troca de plano (a igreja sobe ou desce o número de idiomas sozinha)
 //   - webhook https://livetranslate.church/api/billing/webhook/<us|br>
-// Grava no .env.local (argumento) as linhas STRIPE_<X>_PRICE_STARTER / _GROWTH / _WEBHOOK_SECRET.
+// Grava no .env.local (argumento) só o que for novo: _PORTAL_CONFIG / _WEBHOOK_SECRET.
 // NUNCA imprime chave nem segredo — só ids públicos (prod_…, price_…, we_…).
 
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const ENV_FILE = process.argv[2] || '.env.local';
 const SITE = (process.env.PUBLIC_URL || 'https://livetranslate.church').replace(/\/$/, '');
+// 18/12/2026 (aprovado pelo Johnny): preço por idioma. Os planos antigos starter/growth ficam no Stripe
+// como estão (sem assinante); este script só cuida dos planos novos. Valores em centavos.
 const CONTAS = [
-  // preços decididos pelo Johnny em 22/09 (baixou de 79,90/139): US$ 69,90 / 119 e R$ 249 / 499
-  { tag: 'US', moeda: 'usd', valores: { starter: num(process.env.STRIPE_US_AMOUNT_STARTER) ?? 6990, growth: num(process.env.STRIPE_US_AMOUNT_GROWTH) ?? 11900 } },
-  { tag: 'BR', moeda: 'brl', valores: { starter: num(process.env.STRIPE_BR_AMOUNT_STARTER) ?? 24900, growth: num(process.env.STRIPE_BR_AMOUNT_GROWTH) ?? 49900 } },
+  { tag: 'US', moeda: 'usd', valores: { l2: 4990, l3: 6990, l4: 8990, l5: 10990, unlimited: 14990 } },
+  { tag: 'BR', moeda: 'brl', valores: { l2: 22900, l3: 31900, l4: 40900, l5: 49900, unlimited: 69900 } },
 ];
 const PLANOS = {
-  starter: { nome: 'LiveTranslate Starter', desc: 'Live sermon translation — up to 2 languages, unlimited listeners.' },
-  growth:  { nome: 'LiveTranslate Growth',  desc: 'Live sermon translation — up to 5 languages, unlimited listeners.' },
+  l2: { nome: 'LiveTranslate — 2 languages', desc: 'Live sermon translation in 2 languages, unlimited listeners, every feature included.' },
+  l3: { nome: 'LiveTranslate — 3 languages', desc: 'Live sermon translation in 3 languages, unlimited listeners, every feature included.' },
+  l4: { nome: 'LiveTranslate — 4 languages', desc: 'Live sermon translation in 4 languages, unlimited listeners, every feature included.' },
+  l5: { nome: 'LiveTranslate — 5 languages', desc: 'Live sermon translation in 5 languages, unlimited listeners, every feature included.' },
+  unlimited: { nome: 'LiveTranslate — Unlimited languages', desc: 'Live sermon translation in unlimited languages, unlimited listeners, every feature included.' },
 };
 const EVENTOS = ['checkout.session.completed', 'customer.subscription.created', 'customer.subscription.updated',
   'customer.subscription.deleted', 'invoice.paid', 'invoice.payment_failed'];
@@ -63,6 +68,7 @@ for (const conta of CONTAS) {
   const api = cliente(key);
   console.log(`\n[${conta.tag}] moeda ${conta.moeda}`);
 
+  const precosDoPortal = [];
   // produtos
   const existentes = (await api('GET', 'products?active=true&limit=100')).data;
   for (const [plano, info] of Object.entries(PLANOS)) {
@@ -86,7 +92,7 @@ for (const conta of CONTAS) {
       price = await api('POST', 'prices', { product: prod.id, currency: conta.moeda, unit_amount: valor, recurring: { interval: 'month' }, lookup_key: lookup, metadata: { lt_plan: plano } });
       console.log(`[${conta.tag}] preço ${plano} criado (${valor} ${conta.moeda}/mês): ${price.id}`);
     } else console.log(`[${conta.tag}] preço ${plano} já existe (${price.unit_amount} ${conta.moeda}): ${price.id}`);
-    setEnv(`STRIPE_${conta.tag}_PRICE_${plano.toUpperCase()}`, price.id);
+    precosDoPortal.push({ product: prod.id, prices: [price.id] });
   }
 
   // Customer Portal (trocar cartão, cancelar/reativar, faturas) — precisa de uma configuração
@@ -108,6 +114,14 @@ for (const conta of CONTAS) {
       console.log(`[${conta.tag}] portal criado: ${cfg.id}`);
     } else console.log(`[${conta.tag}] portal já existe: ${cfg.id}`);
     setEnv(`STRIPE_${conta.tag}_PORTAL_CONFIG`, cfg.id);
+  }
+  // troca de plano no portal: só entre os planos novos, cobrança proporcional no ato
+  const cfgId = process.env[`STRIPE_${conta.tag}_PORTAL_CONFIG`] || envLinhas.get(`STRIPE_${conta.tag}_PORTAL_CONFIG`);
+  if (cfgId && precosDoPortal.length === Object.keys(PLANOS).length) {
+    await api('POST', `billing_portal/configurations/${cfgId}`, {
+      features: { subscription_update: { enabled: 'true', default_allowed_updates: ['price'], proration_behavior: 'create_prorations', products: precosDoPortal } },
+    });
+    console.log(`[${conta.tag}] portal ${cfgId}: troca de plano ligada (${precosDoPortal.length} planos)`);
   }
 
   // webhook

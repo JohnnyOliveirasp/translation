@@ -22,6 +22,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { enviarEmail, emailConfigurado, logEmail, mascarar } from './email.js';
 import { churchPublic } from './tenant.js';
 import { listaDeEnvioServidor } from './db-admin.js';
+import { resumosPendentes } from './sermon-pdf.js';
 
 const SUPA_URL = process.env.SUPABASE_URL;
 const ANON = process.env.SUPABASE_ANON_KEY;
@@ -146,6 +147,13 @@ export async function enviarSermao({ slug, dia, feitos, lista, pub, rodada = '',
   let registro = {};
   try { if (existsSync(registroArq)) registro = JSON.parse(readFileSync(registroArq, 'utf8')); } catch { registro = {}; }
   const salvar = () => { try { writeFileSync(registroArq, JSON.stringify(registro, null, 1)); } catch { /* segue */ } };
+
+  // Fase 2: resumo ainda sendo escrito? espera (no máximo 3 min) para anexar o PDF já com ele
+  const pendente = resumosPendentes.get(slug);
+  if (pendente) {
+    logEmail(`ESPERANDO RESUMO ${slug}`);
+    await Promise.race([pendente, new Promise(r => setTimeout(r, 180_000))]);
+  }
 
   const igreja = lista.name || pub?.name || slug;
   const orador = lista.speaker_lang || 'en';

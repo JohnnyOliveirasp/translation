@@ -1,6 +1,6 @@
 // Teto de horas-idioma por plano + pacotes extras + avisos (HANDOFF §24, decisão do Johnny em 22/09).
 //
-// Regra: plano inclui `plan_hours[plan]` horas-idioma por mês (null = sem teto). Acima disso a igreja
+// Regra: plano inclui `plan_tiers[plan].hours[moeda]` (ou, nos planos antigos, `plan_hours[plan]`) horas-idioma por mês (null = sem teto). Acima disso a igreja
 // consome pacotes (`hour_packs`, comprados no Stripe ou dados no /platform). Sem pacote, ainda passa
 // até `overage_tolerance` (20%) além do teto; depois a API não abre idioma novo até o mês virar.
 // Avisos por e-mail ao admin da igreja em 80% e 100% (uma vez por mês cada).
@@ -10,16 +10,32 @@ import { rest, dbAdminConfigurado } from './db-admin.js';
 import { enviarEmail, emailConfigurado, logEmail } from './email.js';
 
 const SITE = (process.env.PUBLIC_URL || 'https://livetranslate.church').replace(/\/$/, '');
-const PADRAO = { plan_hours: { starter: 12, growth: 30, congregation: null }, tol: 0.2, hour_pack: { hours: 10, usd: 3900, brl: 19900, valid_months: 3 } };
+const PADRAO = { plan_hours: { starter: 12, growth: 30, congregation: null }, plan_tiers: {}, tol: 0.2, hour_pack: { hours: 10, usd: 4900, brl: 27900, valid_months: 3 } };
+
+// 0022 (18/12): planos por idioma (l2…l5, unlimited) têm horas por moeda em plan_tiers; os antigos seguem plan_hours.
+export function tetoDoPlano(conf, plan, moeda) {
+  const tier = conf.plan_tiers?.[plan];
+  if (tier) return tier.hours?.[moeda || 'usd'] ?? null;
+  return conf.plan_hours[plan] ?? null;
+}
+/** Nome do plano para e-mail/tela: "2 languages" em vez de "l2". */
+export function nomeDoPlano(plan, lang = 'en') {
+  const m = /^l(\d)$/.exec(plan || '');
+  const T = { en: ['{n} languages', 'Unlimited languages'], es: ['{n} idiomas', 'Idiomas ilimitados'], pt: ['{n} idiomas', 'Idiomas ilimitados'] }[lang] || ['{n} languages', 'Unlimited languages'];
+  if (m) return T[0].replace('{n}', m[1]);
+  if (plan === 'unlimited') return T[1];
+  return plan;
+}
 let cfg = { ...PADRAO, em: 0 };
 const usoCache = new Map();   // churchId → { em, uso }
 
 export async function configTeto() {
   if (Date.now() - cfg.em < 5 * 60 * 1000) return cfg;
   try {
-    const rows = await rest('platform_settings?select=key,value&key=in.(plan_hours,overage_tolerance,hour_pack)');
+    const rows = await rest('platform_settings?select=key,value&key=in.(plan_hours,plan_tiers,overage_tolerance,hour_pack)');
     for (const r of rows || []) {
       if (r.key === 'plan_hours') cfg.plan_hours = { ...PADRAO.plan_hours, ...(r.value || {}) };
+      if (r.key === 'plan_tiers') cfg.plan_tiers = r.value || {};
       if (r.key === 'overage_tolerance') cfg.tol = Number(r.value) >= 0 ? Number(r.value) : PADRAO.tol;
       if (r.key === 'hour_pack') cfg.hour_pack = { ...PADRAO.hour_pack, ...(r.value || {}) };
     }
@@ -37,13 +53,13 @@ export async function usoDaIgreja(churchId, { fresh = false } = {}) {
   if (!fresh && c && Date.now() - c.em < 60 * 1000) return c.uso;
   const conf = await configTeto();
   const [igrejas, usadas, packs] = await Promise.all([
-    rest(`churches?select=id,slug,name,plan,speaker_lang,usage_alert_month,usage_alert_level&id=eq.${churchId}&limit=1`),
+    rest(`churches?select=id,slug,name,plan,billing_currency,speaker_lang,usage_alert_month,usage_alert_level&id=eq.${churchId}&limit=1`),
     rest('rpc/church_hours_month', { method: 'POST', body: { p_church: churchId } }),
     rest(`hour_packs?select=id,hours,hours_used,expires_at&church_id=eq.${churchId}&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&order=expires_at.asc`),
   ]);
   const igreja = igrejas?.[0];
   if (!igreja) return null;
-  const cap = conf.plan_hours[igreja.plan] ?? null;
+  const cap = tetoDoPlano(conf, igreja.plan, igreja.billing_currency);
   const used = Number(usadas) || 0;
   const lista = (packs || []).map(p => ({ ...p, hours: Number(p.hours), hours_used: Number(p.hours_used) }));
   const packsLeft = lista.reduce((a, p) => a + Math.max(0, p.hours - p.hours_used), 0);
@@ -129,7 +145,7 @@ async function avisarIgreja(ig, nivel, uso) {
   if (!emails.length) return;
   const lang = ig.speaker_lang?.startsWith('pt') ? 'pt' : ig.speaker_lang === 'es' ? 'es' : 'en';
   const t = TXT[lang][nivel === 100 ? 'a100' : 'a80'];
-  const vars = { igreja: ig.name, used: uso.used.toFixed(1), cap: String(uso.cap), plan: ig.plan };
+  const vars = { igreja: ig.name, used: uso.used.toFixed(1), cap: String(uso.cap), plan: nomeDoPlano(ig.plan, lang) };
   const html = `<!doctype html><html lang="${lang}"><body style="font-family:Arial,sans-serif;color:#111;padding:24px">
 <p>${troca(t.p, vars)}</p>
 <p><a href="${SITE}/admin?church=${ig.id}" style="display:inline-block;background:#0f172a;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none">${TXT[lang].cta}</a></p>
