@@ -419,12 +419,38 @@ Saiu "Unlimited Sundays / Domingos ilimitados", "sem cobrança por hora" e "uso 
 - **Pacote de horas avulsas:** continua em `platform_settings.hour_pack` = 10 h US$49 / R$279, 3 meses (aprovado 18/12, JÁ NO AR no banco).
 - **Falta:** testar Assinatura e /platform no navegador; deploy só depois do culto de 20/12. As 6 igrejas estão em trial/cancelada nos planos antigos: escolhem o plano novo quando assinarem.
 
-## 36. TESTE GRÁTIS = 2 CULTOS, COM CARTÃO (30/12/2026) — NO AR desde 31/12/2026
-- **Decisões do Johnny:** 2 cultos completos em todos os idiomas (no lugar de 1 mês); cartão antes do 1º culto; cobrança só depois que o grátis acaba; igrejas atuais mantêm o que têm (`free_services` null = regra antiga, por data).
-- **O que conta:** um DIA (fuso da igreja) com 15 min ou mais de tradução em algum idioma. Nunca corta no meio: o grátis só acaba em outro dia e 6 h depois do início do último culto. Voz do celular conta por `service_languages.phone_minutes`.
-- **Cobrança (`api/src/lib/free-services.js`, de hora em hora):** Checkout em modo `setup` só guarda o cartão → acabou o último culto → e-mail com valor e data → 24 h depois cria a assinatura. Sem aviso entregue não cobra. Cancelou → o banco esquece o cartão. Cobrança que não sai em 72 h do último culto → bloqueia. Pix fica fora do cartão guardado; quem assina depois do grátis acabado ainda pode usar Pix.
-- **Ao virar assinante (webhook):** `free_ended_at`, horas do mês contam só dali em diante, e ficam ligados só os idiomas que cabem no plano (os mais usados).
-- **/platform:** "Dar cultos grátis". "Dar dias grátis" continua e vale mesmo sem cartão.
-- **Corrigido junto:** igreja com pagamento recusado ou cancelada não abria portal/checkout (402); cancelar/reativar agora leva o id da igreja (`p_church`).
-- **ORDEM DO DEPLOY:** 0023 (só acrescenta; a API nova PRECISA dela) → API + site → 0024 logo em seguida. 0024 antes da API nova = igreja nova de graça para sempre.
-- **Testes:** `node api/scripts/test-free-services.mjs` (simulado) e as migrations 0001–0024 num Postgres local (PGlite), 30/12: tudo ok. Permissões das chaves do Stripe e Checkout `setup` conferidos nas 2 contas (31/12). Falta: um cadastro real com cartão até a 1ª cobrança; telas no navegador; guia PDF das igrejas (ainda fala em "mês grátis").
+## 36. TESTE GRÁTIS = 2 CULTOS, COM CARTÃO (31/12/2026) — NO AR — PRÓXIMO AGENTE COMECE AQUI
+
+**Estado:** `main` = `e19803e` (deploy da API e do site ok em 31/12). Migrations 0023 (`free_services`) e 0024 (`signup_two_free_services`) aplicadas em produção. Nenhuma igreja usa o modelo novo ainda.
+
+### 36.1 Decisões do Johnny (30/12)
+- 2 cultos completos, todos os idiomas, no lugar de 1 mês. Cartão guardado ANTES do 1º culto; cobrança só depois que o grátis acaba.
+- Igrejas que já existiam mantêm o que têm (`churches.free_services` null = regra antiga, por data ou "não expira").
+- Autorizou subir para produção e entrar no servidor para isto.
+- Detalhes escolhidos pelo agente e mostrados a ele: mínimo de 15 min, dia = 1 culto, aviso 24 h antes, bloqueio em 72 h, corte de idiomas ao assinar.
+
+### 36.2 Como funciona
+- **O que conta** (`private.free_services_status`): um DIA (fuso da igreja) com 15 min ou mais de tradução em algum idioma. O grátis só "acaba" em outro dia e 6 h depois do início do último culto: nunca corta no meio. Voz do celular conta por `service_languages.phone_minutes`.
+- **Entrar no ar** (`tenant.js` `bloqueioDeAcesso`): sem cartão → 402 `card-required`; grátis acabou → 402 `trial-expired`. Admin da plataforma, "não expira" e dias grátis dados pelo Johnny passam. Se a contagem falhar, deixa passar.
+- **Cartão:** checkout em modo `setup` (R$0, sem assinatura); o webhook grava `free_payment_method` e `free_plan`. Não usamos o `trial` do Stripe porque ele só conhece data.
+- **Cobrança** (`api/src/lib/free-services.js`, de hora em hora): acabou → e-mail com valor e data → 24 h depois cria a assinatura. Sem aviso entregue não cobra. Cancelou → gatilho apaga o cartão do banco. Se a cobrança não sair em 72 h do último culto, bloqueia.
+- **Virou assinante (webhook):** `free_ended_at`; horas do plano contam só dali em diante; ficam ligados só os idiomas que cabem no plano (os mais usados).
+- **/platform:** "Dar cultos grátis" (exige cartão) e "Dar dias grátis" (vale sem cartão).
+- **Pix** não serve para o cartão guardado; só para quem assina depois do grátis acabado.
+- **Corrigido junto:** igreja com pagamento recusado ou cancelada não abria portal/checkout; cancelar/reativar agora recebe `p_church` (antes podia cancelar a igreja errada de quem administra duas).
+
+### 36.3 O que foi testado
+- `node api/scripts/test-free-services.mjs`: 15 casos com banco, Stripe e Resend simulados. Rodar de uma pasta temporária (grava `logs/`).
+- Migrations 0001–0024 num Postgres local (PGlite 0.6.3 + contrib `pgcrypto`, em pasta temporária, aprovado pelo Johnny; pode ter sumido). Docker Desktop não abre neste PC.
+- Stripe nas 2 contas: chaves restritas leem setup_intents e chegam a criar assinatura (testado com ids inexistentes); sessão `setup` criada e expirada. Nada cobrado.
+- Produção depois do deploy: API 200, sem erro no log, textos novos no site, 6 igrejas sem mudança.
+
+### 36.4 O que falta
+1. **Cadastro real completo:** o Johnny cadastra uma igreja de teste e guarda um cartão; conferir `free_payment_method`/`free_plan` no banco e o evento em `billing_events`; cancelar antes da cobrança. A 1ª cobrança real e o e-mail de aviso também nunca aconteceram.
+2. **Telas no navegador** (só pela extensão Claude in Chrome): aba Assinatura, Visão geral, transmissão sem cartão, /platform.
+3. **Guia PDF das igrejas** (`docs/guia-igrejas-pt/guia.html`, linha ~558) ainda fala em "mês grátis"; refazer o PDF. Conferir também os criativos de anúncio.
+4. **Vida Nova** vence em 06/01/2027 e só fez 2 testes curtos (06/12): o Johnny decide se dá cultos ou dias.
+5. `docs/comparativo-precos-2026-12-17.html` está fora do git desde antes desta sessão; não foi mexido.
+
+### 36.5 Se precisar desfazer
+Primeiro voltar o cadastro para 1 mês: reaplicar o `create_church` da 0009. A API nova aceita os dois modelos. **Não** voltar a API antiga com a 0024 aplicada: ela não conhece `free_services` e deixaria igreja nova de graça para sempre. A 0023 pode ficar.
