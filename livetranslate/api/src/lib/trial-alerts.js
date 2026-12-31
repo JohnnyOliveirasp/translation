@@ -11,7 +11,7 @@ const SITE = (process.env.PUBLIC_URL || 'https://livetranslate.church').replace(
 const ANTES_MS = (Number(process.env.TRIAL_ALERT_DAYS) || 3) * 86400000;
 const A_CADA_MS = 60 * 60 * 1000;   // de hora em hora (o registro no banco evita repetir)
 
-async function emailsDaPlataforma() {
+export async function emailsDaPlataforma() {
   if (process.env.TRIAL_ALERT_TO) return process.env.TRIAL_ALERT_TO.split(',').map(s => s.trim()).filter(Boolean);
   const admins = await rest('platform_admins?select=user_id');
   const ids = (admins || []).map(a => a.user_id).filter(Boolean);

@@ -19,6 +19,7 @@ import { instrucaoDoGlossario } from './glossary.js';
 const GLOSSARIO_TTL_MS = 60 * 1000;
 import { podeAbrirIdioma, aposTrecho } from './usage.js';
 import { ligarAvisosDeTeste } from './trial-alerts.js';
+import { ligarCultosGratis } from './free-services.js';
 
 // Culto sem nenhuma ponte por este tempo = acabou sem "End broadcast" → fecha sozinho no banco.
 const CULTO_ABANDONADO_MS = 30 * 60 * 1000;
@@ -40,6 +41,7 @@ class SessionManager {
     try { mkdirSync('logs', { recursive: true }); } catch {}
     setInterval(() => this.varrer(), 5000).unref?.();
     ligarAvisosDeTeste();   // e-mail ao admin da plataforma: teste grátis vencendo / vencido
+    ligarCultosGratis();    // 2 cultos grátis: aviso e cobrança quando acabam (0023)
   }
 
   key(churchId, lang) { return `${churchId}:${lang}`; }
@@ -358,7 +360,7 @@ class SessionManager {
       const tarifa = celular ? 0 : await tarifaPorMinuto();
       const min = celular ? 0 : Number(minutos), custo = celular ? e.bridge.custoUsd : min * tarifa;
       const st = e.bridge.stats || {};
-      await somarIdioma(serviceId, e.lang, { minutos: min, pico: e.pico, custoUsd: custo, tokensIn: st.tokensIn ?? 0, tokensOut: st.tokensOut ?? 0, tarifa });
+      await somarIdioma(serviceId, e.lang, { minutos: min, minutosCelular: celular ? Number(minutos) : 0, pico: e.pico, custoUsd: custo, tokensIn: st.tokensIn ?? 0, tokensOut: st.tokensOut ?? 0, tarifa });
       this.logCusto(c, `DB culto #${serviceId} ${e.lang} +${min}min pico=${e.pico} custo≈$${custo.toFixed(3)} (tarifa ${tarifa}/min)`);
       // teto/pacotes/avisos — sem await: contabilidade nunca segura a ponte
       churchIdBySlug(c.slug).then(id => aposTrecho(id)).catch(() => {});

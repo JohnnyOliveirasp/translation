@@ -84,7 +84,7 @@ const en: Record<string, string> = {
 
   'pr.label': 'Pricing',
   'pr.title': 'One plan. *Pay per language.*',
-  'pr.sub': 'Choose how many languages you need. Every feature included, every listener free. First month free, no card required.',
+  'pr.sub': 'Choose how many languages you need. Every feature included, every listener free. Your first 2 services are free, in every language.',
   'pr.mo': '/month',
   'pr.cong': 'Congregation',
   'pr.tag': 'Every feature included',
@@ -121,7 +121,7 @@ const en: Record<string, string> = {
 
   'final.title': 'This Sunday, *everyone understands.*',
   'final.cta': 'Try it this Sunday',
-  'final.note': 'Set up in 10 minutes. First month free. Cancel anytime.',
+  'final.note': 'Set up in 10 minutes. First 2 services free. Cancel anytime.',
   'footer.tag': 'Made for churches, by a church.',
   'footer.privacy': 'Privacy',
   'footer.follow': 'Follow LiveTranslate',
@@ -211,7 +211,7 @@ const es: Record<string, string> = {
 
   'pr.label': 'Precios',
   'pr.title': 'Un solo plan. *Pagas por idioma.*',
-  'pr.sub': 'Elige cuántos idiomas necesitas. Todas las funciones incluidas, cada oyente es gratis. Primer mes gratis, sin tarjeta.',
+  'pr.sub': 'Elige cuántos idiomas necesitas. Todas las funciones incluidas, cada oyente es gratis. Tus primeros 2 cultos son gratis, en todos los idiomas.',
   'pr.mo': '/mes',
   'pr.cong': 'Congregación',
   'pr.tag': 'Todo incluido',
@@ -248,7 +248,7 @@ const es: Record<string, string> = {
 
   'final.title': 'Este domingo, *todos entienden.*',
   'final.cta': 'Pruébalo este domingo',
-  'final.note': 'Listo en 10 minutos. Primer mes gratis. Cancela cuando quieras.',
+  'final.note': 'Listo en 10 minutos. Primeros 2 cultos gratis. Cancela cuando quieras.',
   'footer.tag': 'Hecho para iglesias, por una iglesia.',
   'footer.privacy': 'Privacidad',
   'footer.follow': 'Sigue a LiveTranslate',
@@ -338,7 +338,7 @@ const pt: Record<string, string> = {
 
   'pr.label': 'Preços',
   'pr.title': 'Um plano só. *Você paga por idioma.*',
-  'pr.sub': 'Escolha quantos idiomas precisa. Todos os recursos inclusos, e todo ouvinte é grátis. Primeiro mês grátis, sem cartão.',
+  'pr.sub': 'Escolha quantos idiomas precisa. Todos os recursos inclusos, e todo ouvinte é grátis. Os 2 primeiros cultos são grátis, em todos os idiomas.',
   'pr.mo': '/mês',
   'pr.cong': 'Congregação',
   'pr.tag': 'Tudo incluso',
@@ -375,7 +375,7 @@ const pt: Record<string, string> = {
 
   'final.title': 'Neste domingo, *todo mundo entende.*',
   'final.cta': 'Teste neste domingo',
-  'final.note': 'Pronto em 10 minutos. Primeiro mês grátis. Cancele quando quiser.',
+  'final.note': 'Pronto em 10 minutos. Os 2 primeiros cultos são grátis. Cancele quando quiser.',
   'footer.tag': 'Feito para igrejas, por uma igreja.',
   'footer.privacy': 'Privacidade',
   'footer.follow': 'Siga o LiveTranslate',

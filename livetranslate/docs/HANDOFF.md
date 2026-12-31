@@ -418,3 +418,13 @@ Saiu "Unlimited Sundays / Domingos ilimitados", "sem cobrança por hora" e "uso 
 - **Site:** `lib/plans.ts` (TIER_DEFAULTS = mesmo valor do banco); landing com seletor de idiomas e moeda pelo PAÍS (fuso do aparelho) + botão US$/R$ — antes era pelo idioma e brasileiro nos EUA via R$; cadastro sugere o país pelo fuso (antes: português → Brasil); aba Assinatura lista os 5 planos com horas; /platform edita preço + horas por plano e moeda.
 - **Pacote de horas avulsas:** continua em `platform_settings.hour_pack` = 10 h US$49 / R$279, 3 meses (aprovado 18/12, JÁ NO AR no banco).
 - **Falta:** testar Assinatura e /platform no navegador; deploy só depois do culto de 20/12. As 6 igrejas estão em trial/cancelada nos planos antigos: escolhem o plano novo quando assinarem.
+
+## 36. TESTE GRÁTIS = 2 CULTOS, COM CARTÃO (30/12/2026) — NO AR desde 31/12/2026
+- **Decisões do Johnny:** 2 cultos completos em todos os idiomas (no lugar de 1 mês); cartão antes do 1º culto; cobrança só depois que o grátis acaba; igrejas atuais mantêm o que têm (`free_services` null = regra antiga, por data).
+- **O que conta:** um DIA (fuso da igreja) com 15 min ou mais de tradução em algum idioma. Nunca corta no meio: o grátis só acaba em outro dia e 6 h depois do início do último culto. Voz do celular conta por `service_languages.phone_minutes`.
+- **Cobrança (`api/src/lib/free-services.js`, de hora em hora):** Checkout em modo `setup` só guarda o cartão → acabou o último culto → e-mail com valor e data → 24 h depois cria a assinatura. Sem aviso entregue não cobra. Cancelou → o banco esquece o cartão. Cobrança que não sai em 72 h do último culto → bloqueia. Pix fica fora do cartão guardado; quem assina depois do grátis acabado ainda pode usar Pix.
+- **Ao virar assinante (webhook):** `free_ended_at`, horas do mês contam só dali em diante, e ficam ligados só os idiomas que cabem no plano (os mais usados).
+- **/platform:** "Dar cultos grátis". "Dar dias grátis" continua e vale mesmo sem cartão.
+- **Corrigido junto:** igreja com pagamento recusado ou cancelada não abria portal/checkout (402); cancelar/reativar agora leva o id da igreja (`p_church`).
+- **ORDEM DO DEPLOY:** 0023 (só acrescenta; a API nova PRECISA dela) → API + site → 0024 logo em seguida. 0024 antes da API nova = igreja nova de graça para sempre.
+- **Testes:** `node api/scripts/test-free-services.mjs` (simulado) e as migrations 0001–0024 num Postgres local (PGlite), 30/12: tudo ok. Permissões das chaves do Stripe e Checkout `setup` conferidos nas 2 contas (31/12). Falta: um cadastro real com cartão até a 1ª cobrança; telas no navegador; guia PDF das igrejas (ainda fala em "mês grátis").

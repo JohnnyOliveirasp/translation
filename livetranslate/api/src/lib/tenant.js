@@ -3,6 +3,8 @@
 // então a RLS do banco é quem decide o que ele pode ver. O ouvinte é anônimo e só
 // enxerga o que o RPC público `church_public` expõe.
 
+import { situacaoGratis, bloqueioGratis } from './free-services.js';
+
 const SUPA_URL = process.env.SUPABASE_URL;
 const ANON = process.env.SUPABASE_ANON_KEY;
 
@@ -65,8 +67,9 @@ export async function churchLogo(slug) {
   return { buf: Buffer.from(await r.arrayBuffer()), isLight: church.logoIsLight };
 }
 
-/** Operador: valida o access token do Supabase e confirma que ele é membro DESTA igreja. */
-export async function requireMember(req, slug) {
+/** Operador: valida o access token do Supabase e confirma que ele é membro DESTA igreja.
+ *  `inativa: true` (rotas de cobrança) aceita igreja cancelada ou com pagamento recusado — é ali que ela resolve isso. */
+export async function requireMember(req, slug, { inativa = false } = {}) {
   const auth = req.headers.get('authorization') || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
   if (!token) return { error: 'missing token', status: 401 };
@@ -79,7 +82,7 @@ export async function requireMember(req, slug) {
 
   // Consulta COM O TOKEN DO USUÁRIO: a RLS só devolve as igrejas dele.
   const q = new URL(`${SUPA_URL}/rest/v1/memberships`);
-  q.searchParams.set('select', 'role,churches(id,slug,name,livekit_room,speaker_lang,status,private_mode,trial_ends_at,no_expiry)');
+  q.searchParams.set('select', 'role,churches(id,slug,name,livekit_room,speaker_lang,status,private_mode,trial_ends_at,no_expiry,free_services,free_payment_method,free_ended_at)');
   // Só os vínculos DELE: para o admin da plataforma a RLS devolve os de todo mundo, e o vínculo de
   // outra pessoa fazia ele parecer membro comum (sem viaPlataforma) — 16/12, barrava no teste vencido.
   q.searchParams.set('user_id', `eq.${user.id}`);
@@ -94,14 +97,14 @@ export async function requireMember(req, slug) {
     const pa = await fetch(`${SUPA_URL}/rest/v1/platform_admins?select=user_id&limit=1`, { headers: { apikey: ANON, Authorization: `Bearer ${token}` } });
     const ehPlataforma = pa.ok && (await pa.json()).length > 0;
     if (ehPlataforma) {
-      const c = await fetch(`${SUPA_URL}/rest/v1/churches?select=id,slug,name,livekit_room,speaker_lang,status,private_mode,trial_ends_at,no_expiry&slug=eq.${encodeURIComponent(String(slug || '').toLowerCase())}&limit=1`,
+      const c = await fetch(`${SUPA_URL}/rest/v1/churches?select=id,slug,name,livekit_room,speaker_lang,status,private_mode,trial_ends_at,no_expiry,free_services,free_payment_method,free_ended_at&slug=eq.${encodeURIComponent(String(slug || '').toLowerCase())}&limit=1`,
         { headers: { apikey: ANON, Authorization: `Bearer ${token}` } });
       const igreja = c.ok ? (await c.json())[0] : null;
       if (igreja) hit = { role: 'admin', churches: igreja, viaPlataforma: true };
     }
   }
   if (!hit) return { error: 'not a member of this church', status: 403 };
-  if (!['trial', 'active'].includes(hit.churches.status)) return { error: 'subscription inactive', status: 402 };
+  if (!inativa && !['trial', 'active'].includes(hit.churches.status)) return { error: 'subscription inactive', status: 402 };
 
   return {
     user,
@@ -116,20 +119,32 @@ export async function requireMember(req, slug) {
       status: hit.churches.status,
       trialEndsAt: hit.churches.trial_ends_at ?? null,
       noExpiry: !!hit.churches.no_expiry,
+      gratis: hit.churches.free_services == null ? null : {
+        trial_ends_at: hit.churches.trial_ends_at, free_payment_method: hit.churches.free_payment_method, free_ended_at: hit.churches.free_ended_at,
+      },
     },
     viaPlataforma: !!hit.viaPlataforma,
   };
 }
 
+/** Pode entrar no ar? null = pode; senão a resposta 402. Igreja nova: por culto (0023); antigas: por data. */
+export async function bloqueioDeAcesso(auth) {
+  if (auth?.viaPlataforma || auth?.church?.noExpiry) return null;   // 0019: "não expira"
+  const c = auth?.church;
+  if (c?.status !== 'trial') return null;
+  if (!c.gratis) return vencidoPorData(auth) ? RESPOSTA_VENCIDO : null;
+  const st = await situacaoGratis(c.id).catch(e => { console.warn(`[gratis] contagem de ${c.slug} falhou: ${e.message}`); return null; });
+  return { 'trial-expired': RESPOSTA_VENCIDO, 'card-required': RESPOSTA_SEM_CARTAO }[bloqueioGratis(c.gratis, st)] ?? null;
+}
+
 /** Teste grátis vencido (16/12): a igreja não ENTRA NO AR — painel, assinatura e PDFs seguem abertos.
  *  O admin da plataforma passa (abre qualquer igreja para testar/ajudar). */
-export function acessoVencido(auth) {
-  if (auth?.viaPlataforma) return false;
-  if (auth?.church?.noExpiry) return false;   // 0019: "não expira" ligado pelo admin da plataforma
+function vencidoPorData(auth) {   // 0019: "não expira" ligado pelo admin da plataforma
   const c = auth?.church;
   return c?.status === 'trial' && !!c.trialEndsAt && Date.parse(c.trialEndsAt) <= Date.now();
 }
 export const RESPOSTA_VENCIDO = { error: 'the free trial has ended — subscribe to keep broadcasting', code: 'trial-expired' };
+export const RESPOSTA_SEM_CARTAO = { error: 'choose a plan and save a card to start your free services', code: 'card-required' };
 
 /** Links antigos da igreja (0013): os PDFs de antes da troca ficam em sermons/{slug-antigo}. */
 export async function slugAliases(req, churchId) {

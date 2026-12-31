@@ -76,15 +76,15 @@ export async function glossarioDaIgreja(slug) {
 
 /** Linha completa da igreja (campos de cobrança inclusos) — só para as rotas de billing. */
 export async function igrejaPorSlug(slug) {
-  const rows = await rest(`churches?select=id,slug,name,country,billing_currency,plan,status,trial_ends_at,stripe_account,stripe_customer_id,stripe_subscription_id,current_period_end,cancel_at_period_end&slug=eq.${encodeURIComponent(String(slug || '').toLowerCase())}&limit=1`);
+  const rows = await rest(`churches?select=id,slug,name,country,billing_currency,plan,status,trial_ends_at,stripe_account,stripe_customer_id,stripe_subscription_id,current_period_end,cancel_at_period_end,free_services,free_plan,free_payment_method,free_notice_at,free_ended_at&slug=eq.${encodeURIComponent(String(slug || '').toLowerCase())}&limit=1`);
   return rows?.[0] ?? null;
 }
 export async function igrejaPorId(id) {
-  const rows = await rest(`churches?select=id,slug,name,country,plan,status,trial_ends_at,stripe_account,stripe_customer_id,stripe_subscription_id&id=eq.${Number(id)}&limit=1`);
+  const rows = await rest(`churches?select=id,slug,name,country,speaker_lang,timezone,no_expiry,plan,status,trial_ends_at,stripe_account,stripe_customer_id,stripe_subscription_id,free_services,free_plan,free_payment_method,free_notice_at,free_ended_at&id=eq.${Number(id)}&limit=1`);
   return rows?.[0] ?? null;
 }
 export async function igrejaPorCampo(campo, valor) {
-  const rows = await rest(`churches?select=id,slug,name,plan,status,stripe_account,stripe_customer_id,stripe_subscription_id&${campo}=eq.${encodeURIComponent(valor)}&limit=1`);
+  const rows = await rest(`churches?select=id,slug,name,plan,status,stripe_account,stripe_customer_id,stripe_subscription_id,free_services,free_plan,free_payment_method,free_notice_at,free_ended_at&${campo}=eq.${encodeURIComponent(valor)}&limit=1`);
   return rows?.[0] ?? null;
 }
 export async function atualizarIgreja(id, campos) {
@@ -120,11 +120,11 @@ export async function fecharCulto(serviceId, motivo) {
 }
 
 /** Soma um trecho de ponte ao culto: minutos e pico de ouvintes (visível à igreja) + custo (só plataforma). */
-export async function somarIdioma(serviceId, lang, { minutos, pico, custoUsd, tokensIn = 0, tokensOut = 0, tarifa }) {
+export async function somarIdioma(serviceId, lang, { minutos, minutosCelular = 0, pico, custoUsd, tokensIn = 0, tokensOut = 0, tarifa }) {
   if (!serviceId) return;
   const q = `service_id=eq.${serviceId}&lang_code=eq.${encodeURIComponent(lang)}`;
   const [l, c] = await Promise.all([
-    rest(`service_languages?select=minutes,peak_listeners&${q}`),
+    rest(`service_languages?select=minutes,phone_minutes,peak_listeners&${q}`),
     rest(`service_costs?select=cost_usd,tokens_in,tokens_out&${q}`),
   ]);
   const antesL = l?.[0], antesC = c?.[0];
@@ -133,6 +133,7 @@ export async function somarIdioma(serviceId, lang, { minutos, pico, custoUsd, to
     body: {
       service_id: serviceId, lang_code: lang,
       minutes: Number((Number(antesL?.minutes ?? 0) + minutos).toFixed(1)),
+      phone_minutes: Number((Number(antesL?.phone_minutes ?? 0) + minutosCelular).toFixed(1)),   // 0023: só para contar o culto grátis
       peak_listeners: Math.max(Number(antesL?.peak_listeners ?? 0), pico | 0),
     },
   });

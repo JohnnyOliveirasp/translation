@@ -53,13 +53,15 @@ export async function usoDaIgreja(churchId, { fresh = false } = {}) {
   if (!fresh && c && Date.now() - c.em < 60 * 1000) return c.uso;
   const conf = await configTeto();
   const [igrejas, usadas, packs] = await Promise.all([
-    rest(`churches?select=id,slug,name,plan,billing_currency,speaker_lang,usage_alert_month,usage_alert_level&id=eq.${churchId}&limit=1`),
+    rest(`churches?select=id,slug,name,status,free_services,free_ended_at,plan,billing_currency,speaker_lang,usage_alert_month,usage_alert_level&id=eq.${churchId}&limit=1`),
     rest('rpc/church_hours_month', { method: 'POST', body: { p_church: churchId } }),
     rest(`hour_packs?select=id,hours,hours_used,expires_at&church_id=eq.${churchId}&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&order=expires_at.asc`),
   ]);
   const igreja = igrejas?.[0];
   if (!igreja) return null;
-  const cap = tetoDoPlano(conf, igreja.plan, igreja.billing_currency);
+  // 0023: cultos grátis são completos — sem teto de horas até virar assinante
+  const gratis = igreja.status === 'trial' && igreja.free_services != null && !igreja.free_ended_at;
+  const cap = gratis ? null : tetoDoPlano(conf, igreja.plan, igreja.billing_currency);
   const used = Number(usadas) || 0;
   const lista = (packs || []).map(p => ({ ...p, hours: Number(p.hours), hours_used: Number(p.hours_used) }));
   const packsLeft = lista.reduce((a, p) => a + Math.max(0, p.hours - p.hours_used), 0);

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { CalendarDays, Check, ChevronDown, Copy, CreditCard, Download, FileDown, Loader2, ExternalLink, LayoutDashboard, Languages as Languages2, Lock, Radio, Settings2, ShieldCheck, Trash2, Users } from 'lucide-react';
-import { supabase, logoUrl, type Church, type Role } from '../../lib/supabase';
+import { supabase, logoUrl, type Church, type Role, freeStatus, onFreeServices, type FreeStatus } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth';
 import { useLang } from '../../i18n';
 import { useRouter } from '../../router';
@@ -170,9 +170,17 @@ function Overview({ church }: { church: Church }) {
   const link = `${SITE}/${church.slug}`;
   const copy = () => navigator.clipboard.writeText(link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); });
   const fmt = (d: string | null) => d ? new Date(d).toLocaleDateString(lang === 'pt' ? 'pt-BR' : lang) : '—';
-  const testeVencido = !church.no_expiry && church.status === 'trial' && !!church.trial_ends_at && new Date(church.trial_ends_at).getTime() <= Date.now();
+  const gratis = onFreeServices(church);
+  const [free, setFree] = useState<FreeStatus | null>(null);
+  useEffect(() => { if (gratis) void freeStatus(church.id).then(setFree); }, [gratis, church.id]);
+  const testeVencido = !gratis && !church.no_expiry && church.status === 'trial' && !!church.trial_ends_at && new Date(church.trial_ends_at).getTime() <= Date.now();
   return (
     <div className="grid gap-6 md:grid-cols-2">
+      {gratis && free && (!church.free_payment_method || free.ended) && (
+        <p role="alert" data-testid="fs-aviso" className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-900 md:col-span-2">
+          {free.ended ? t(church.free_payment_method ? 'fs.endedCard' : 'fs.ended') : t('fs.needCard').replace('{n}', String(free.total))}
+        </p>
+      )}
       {testeVencido && (
         <p role="alert" className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-900 md:col-span-2">
           {t('ad.trialOver').replace('{date}', fmt(church.trial_ends_at))}
@@ -195,7 +203,7 @@ function Overview({ church }: { church: Church }) {
         <dl className="grid grid-cols-2 gap-y-3">
           <dt className="text-muted">{t('ad.plan')}</dt><dd className="capitalize">{church.status === 'trial' ? t('ad.planTrial') : church.plan}</dd>
           <dt className="text-muted">{t('ad.status')}</dt><dd>{t('ad.status.' + church.status)}</dd>
-          <dt className="text-muted">{t('ad.trialEnds')}</dt><dd>{church.no_expiry ? t('ne.none') : fmt(church.trial_ends_at)}</dd>
+          <dt className="text-muted">{t(gratis ? 'fs.label' : 'ad.trialEnds')}</dt><dd>{gratis ? (free ? t('fs.used').replace('{u}', String(Math.min(free.used, free.total))).replace('{n}', String(free.total)) : '…') : church.no_expiry ? t('ne.none') : fmt(church.trial_ends_at)}</dd>
         </dl>
       </div>
 

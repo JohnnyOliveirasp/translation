@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Building2, Coins, ExternalLink, LayoutDashboard, Loader2, Lock } from 'lucide-react';
-import { supabase, type Church } from '../../lib/supabase';
+import { supabase, type Church, onFreeServices } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth';
 import { useLang } from '../../i18n';
 import { useRouter } from '../../router';
@@ -362,7 +362,7 @@ function Churches({ churches, services, grants, packs, settings, reload }: Data)
                       <td className="px-4 py-3">{f.country(c.country)} <span className="text-[11px] uppercase text-muted">{c.billing_currency}</span></td>
                       <td className="px-4 py-3">{planName(c.plan, lang)}</td>
                       <td className="px-4 py-3"><StatusPill status={c.status} label={t('pf.status.' + c.status)} /></td>
-                      <td className="px-4 py-3">{c.no_expiry ? <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700">{t('ne.col')}</span> : <>{f.date(c.trial_ends_at)}{days !== null && c.status !== 'active' && (
+                      <td className="px-4 py-3">{c.no_expiry ? <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700">{t('ne.col')}</span> : onFreeServices(c) ? <><p>{t('fs.total').replace('{n}', String(c.free_services))}</p><p className="text-[11px] text-muted">{t(c.free_payment_method ? 'fs.withCard' : 'fs.noCard')}</p></> : <>{f.date(c.trial_ends_at)}{days !== null && c.status !== 'active' && (
                         <p className={`text-[11px] ${days <= 7 ? 'text-red-600' : 'text-muted'}`}>{days > 0 ? t('pf.daysLeft').replace('{n}', String(days)) : t('pf.expired')}</p>
                       )}</>}</td>
                       <td className="px-4 py-3">{last ? f.date(last) : t('pf.never')}</td>
@@ -423,6 +423,17 @@ function ChurchDetail({ church, grants, packs, reload }: { church: ChurchRow; gr
     if (error) { setErr(error.message); return; }
     setMsg(t('pf.hoursGiven').replace('{n}', hours));
     setHnote('');
+    await reload();
+  }
+
+  // 0023: dar cultos grátis (igreja antiga passa a contar por culto)
+  const [cultos, setCultos] = useState('1');
+  async function giveServices(e: FormEvent) {
+    e.preventDefault(); setErr(null); setMsg(null); setBusy(true);
+    const { error } = await supabase.rpc('platform_grant_services', { p_church: church.id, p_services: Number(cultos) || 0 });
+    setBusy(false);
+    if (error) { setErr(error.message); return; }
+    setMsg(t('fs.given').replace('{n}', cultos));
     await reload();
   }
 
@@ -522,6 +533,7 @@ function ChurchDetail({ church, grants, packs, reload }: { church: ChurchRow; gr
         </div>
       </div>
 
+      <div>
       <form onSubmit={give}>
         <p className="text-xs font-medium text-muted">{t('pf.giveDays')}</p>
         <label className="mt-2 block">
@@ -535,8 +547,18 @@ function ChurchDetail({ church, grants, packs, reload }: { church: ChurchRow; gr
         <button type="submit" disabled={busy} className="mt-4 rounded-full bg-ink px-5 py-2.5 text-sm text-white disabled:opacity-60">
           {busy ? t('pf.working') : t('pf.give')}
         </button>
-        {msg && <p className="mt-3 text-sm text-emerald-700">{msg}</p>}
       </form>
+      {church.status === 'trial' && !church.free_ended_at && (
+        <form onSubmit={giveServices} className="mt-6">
+          <p className="text-xs font-medium text-muted">{t('fs.give')}</p>
+          <input type="number" min="1" max="50" value={cultos} onChange={e => setCultos(e.target.value)} aria-label={t('fs.give')}
+            className="mt-2 w-32 rounded-xl border border-black/10 bg-white px-3 py-2 text-sm" />
+          <p className="mt-1 text-[11px] text-muted">{t(church.free_services == null ? 'fs.giveOld' : 'fs.giveHint')}</p>
+          <button type="submit" disabled={busy} className="mt-3 rounded-full bg-ink px-5 py-2.5 text-sm text-white disabled:opacity-60">{busy ? t('pf.working') : t('pf.give')}</button>
+        </form>
+      )}
+      {msg && <p className="mt-3 text-sm text-emerald-700">{msg}</p>}
+      </div>
 
       <div>
         <p className="text-xs font-medium text-muted">{t('pf.history')}</p>

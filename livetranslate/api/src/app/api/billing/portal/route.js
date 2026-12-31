@@ -12,7 +12,7 @@ export async function POST(req) {
   try {
     const { slug, flow } = await req.json();   // flow: 'cancel' abre o portal direto na confirmação de cancelamento
     if (!slug) return json({ error: 'missing slug' }, 400);
-    const auth = await requireMember(req, slug);
+    const auth = await requireMember(req, slug, { inativa: true });
     if (auth.error) return json({ error: auth.error }, auth.status);
     if (auth.role !== 'admin') return json({ error: 'church admin only' }, 403);
 

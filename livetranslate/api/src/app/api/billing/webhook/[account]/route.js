@@ -4,6 +4,7 @@
 // Erro no tratamento → 500 (o Stripe tenta de novo); assinatura inválida → 400 (não tenta).
 
 import { rest, igrejaPorId, igrejaPorCampo, atualizarIgreja, dbAdminConfigurado } from '@/lib/db-admin';
+import { encerrarGratis } from '@/lib/free-services';
 import { verificarWebhook, webhookSecret, provider, statusDaIgreja, planoDoPrice, stripe, CONTAS } from '@/lib/stripe';
 
 const json = (data, status = 200) => Response.json(data, { status });
@@ -73,6 +74,21 @@ async function aplicarAssinatura(account, igreja, sub) {
   if (sub.status === 'trialing' && sub.trial_end) campos.trial_ends_at = iso(sub.trial_end);
   // ativa: o acesso passa a ser regido pelo período pago
   if (sub.status === 'active' && campos.current_period_end) campos.trial_ends_at = campos.current_period_end;
+  // assinatura em dia: acabaram os cultos grátis (corta os idiomas que não cabem no plano)
+  if (sub.status === 'active' && plano) await encerrarGratis(igreja, plano);
+  await atualizarIgreja(igreja.id, campos);
+}
+
+/** Cartão guardado para os cultos grátis (0023): sem cobrança. Trocou de plano → avisa de novo antes de cobrar. */
+async function guardarCartao(account, igreja, obj) {
+  if (igreja.stripe_subscription_id && igreja.status !== 'canceled') return;   // já é assinante
+  const si = await stripe(account, 'GET', `setup_intents/${typeof obj.setup_intent === 'string' ? obj.setup_intent : obj.setup_intent?.id}`);
+  const pm = typeof si.payment_method === 'string' ? si.payment_method : si.payment_method?.id;
+  if (si.status !== 'succeeded' || !pm) throw new Error(`cartão não confirmado (${si.status})`);
+  const plano = obj.metadata.plan;
+  const campos = { stripe_account: account, stripe_customer_id: obj.customer, free_payment_method: pm, free_plan: plano };
+  if (igreja.free_plan !== plano) campos.free_notice_at = null;
+  if (igreja.status === 'canceled') campos.status = 'trial';
   await atualizarIgreja(igreja.id, campos);
 }
 
@@ -102,6 +118,7 @@ async function tratar(account, prov, evento) {
     case 'checkout.session.completed': {
       const igreja = await acharIgreja(obj);
       if (!igreja) throw new Error('igreja não encontrada para a sessão');
+      if (obj.mode === 'setup' && obj.metadata?.kind === 'free_start') { await guardarCartao(account, igreja, obj); return igreja.id; }
       // pacote de horas (pagamento avulso, HANDOFF §24). Cartão chega já pago; Pix/boleto chegam 'unpaid'
       // e a confirmação vem depois em checkout.session.async_payment_succeeded (18/12).
       if (obj.mode === 'payment' && obj.metadata?.kind === 'hour_pack') {

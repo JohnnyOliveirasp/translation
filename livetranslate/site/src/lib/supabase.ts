@@ -20,8 +20,18 @@ export type Church = {
   stripe_account: 'us' | 'br' | null; stripe_subscription_id: string | null;
   current_period_end: string | null; cancel_at_period_end: boolean;
   language_limit: number | null;   // 0012: override da plataforma (null = limite do plano)
+  // 0023: teste grátis por culto (null = igreja do modelo antigo, que vence por data)
+  free_services?: number | null; free_plan?: string | null; free_payment_method?: string | null; free_ended_at?: string | null;
   glossary?: { term: string; note?: string }[];   // 0018: nomes e termos para a tradução ao vivo
 };
+/** Cultos grátis em curso (ainda não virou assinante). */
+export const onFreeServices = (c: Church) => c.status === 'trial' && c.free_services != null && !c.free_ended_at && !c.no_expiry
+  && !(c.trial_ends_at && new Date(c.trial_ends_at).getTime() > Date.now());
+export type FreeStatus = { total: number; used: number; ended: boolean; last_start: string | null };
+export async function freeStatus(churchId: number): Promise<FreeStatus | null> {
+  const { data } = await supabase.rpc('free_services_status', { p_church: churchId });
+  return (data ?? null) as FreeStatus | null;
+}
 export type Role = 'admin' | 'operator';
 
 export function logoUrl(path: string | null): string | null {

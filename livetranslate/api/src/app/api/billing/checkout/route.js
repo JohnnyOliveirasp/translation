@@ -6,6 +6,7 @@ import { requireMember } from '@/lib/tenant';
 import { igrejaPorSlug, atualizarIgreja, dbAdminConfigurado } from '@/lib/db-admin';
 import { stripe, StripeError, contaDaIgreja, priceId, contaConfigurada, moedaDaConta, PLANOS_VENDA } from '@/lib/stripe';
 import { configTeto } from '@/lib/usage';
+import { situacaoGratis } from '@/lib/free-services';
 
 const json = (data, status = 200) => Response.json(data, { status });
 const PIX_API_VERSION = '2026-04-22.dahlia';
@@ -13,11 +14,11 @@ const SITE = (process.env.PUBLIC_URL || 'https://livetranslate.church').replace(
 
 export async function POST(req) {
   try {
-    const { slug, plan, kind = 'subscription' } = await req.json();
+    const { slug, plan, kind = 'subscription', lang: idioma } = await req.json();
     if (!slug) return json({ error: 'missing slug' }, 400);
     const pacote = kind === 'hour_pack';   // compra avulsa de horas extras (HANDOFF §24)
     if (!pacote && !PLANOS_VENDA.includes(plan)) return json({ error: 'invalid plan' }, 400);
-    const auth = await requireMember(req, slug);
+    const auth = await requireMember(req, slug, { inativa: true });
     if (auth.error) return json({ error: auth.error }, auth.status);
     if (auth.role !== 'admin') return json({ error: 'church admin only' }, 403);
     if (!dbAdminConfigurado()) return json({ error: 'billing not configured' }, 503);
@@ -64,6 +65,40 @@ export async function POST(req) {
         metadata: { church_id: String(igreja.id), slug: igreja.slug, kind: 'hour_pack', hours: String(pack.hours), valid_months: String(pack.valid_months ?? 3) },
       });
       return json({ url: sessao.url });
+    }
+
+    // Cultos grátis (0023): só GUARDA o cartão — nada é cobrado e nenhuma assinatura nasce aqui. A cobrança
+    // sai de lib/free-services.js depois do último culto. Com cartão já guardado a tela só troca plano/cartão:
+    // abrir uma assinatura agora correria o risco de cobrar duas vezes. Só cartão (Pix exige valor na hora).
+    if (igreja.free_services != null && !igreja.free_ended_at && !igreja.stripe_subscription_id && ['trial', 'canceled'].includes(igreja.status)) {
+      const st = await situacaoGratis(igreja.id);
+      if (!st) return json({ error: 'billing not configured' }, 503);
+      if (!st.ended || igreja.free_payment_method) {
+        const valor = (await configTeto()).plan_tiers?.[plan]?.[moeda];
+        if (!valor) return json({ error: 'price not available yet for your country', code: 'price_pending' }, 409);
+        const lang = ['pt', 'es'].includes(idioma) ? idioma : 'en';
+        const preco = new Intl.NumberFormat({ pt: 'pt-BR', es: 'es', en: 'en-US' }[lang], { style: 'currency', currency: moeda.toUpperCase() }).format(valor / 100);
+        const aviso = {
+          en: `Nothing is charged today. After your ${st.total} free services, your card is charged ${preco} per month until you cancel. We email you 24 hours before the first charge.`,
+          es: `Hoy no se cobra nada. Después de sus ${st.total} cultos gratis, se cobran ${preco} por mes en su tarjeta hasta que cancele. Le avisamos por correo 24 horas antes del primer cobro.`,
+          pt: `Hoje nada é cobrado. Depois dos seus ${st.total} cultos grátis, o cartão é cobrado em ${preco} por mês até você cancelar. Avisamos por e-mail 24 horas antes da primeira cobrança.`,
+        }[lang];
+        const meta = { church_id: String(igreja.id), slug: igreja.slug, kind: 'free_start', plan };
+        const guarda = await stripe(conta, 'POST', 'checkout/sessions', {
+          mode: 'setup',
+          currency: moeda,
+          customer,
+          client_reference_id: String(igreja.id),
+          payment_method_types: ['card'],
+          setup_intent_data: { metadata: meta },
+          custom_text: { submit: { message: aviso } },
+          locale: { en: 'en', es: 'es', pt: 'pt-BR' }[lang],
+          success_url: `${SITE}/admin?church=${igreja.id}&billing=card`,
+          cancel_url: `${SITE}/admin?church=${igreja.id}&billing=cancel`,
+          metadata: meta,
+        });
+        return json({ url: guarda.url });
+      }
     }
 
     // trial restante (o Stripe exige pelo menos 48 h no futuro)
