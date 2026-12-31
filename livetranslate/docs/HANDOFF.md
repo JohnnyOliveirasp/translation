@@ -445,12 +445,19 @@ Saiu "Unlimited Sundays / Domingos ilimitados", "sem cobrança por hora" e "uso 
 - Stripe nas 2 contas: chaves restritas leem setup_intents e chegam a criar assinatura (testado com ids inexistentes); sessão `setup` criada e expirada. Nada cobrado.
 - Produção depois do deploy: API 200, sem erro no log, textos novos no site, 6 igrejas sem mudança.
 
-### 36.4 O que falta
+### 36.4 Feito em 31/12 (depois do deploy) e o que falta
+**Feito:**
+- Guia PDF refeito (16 págs.; cópia em Downloads). Continua sendo para igrejas CONVIDADAS: agora manda esperar a liberação e não guardar cartão.
+- **Igreja convidada nova só entra no ar depois que o Johnny der "dias grátis" ou "não expira" no /platform.** "Cultos grátis" não serve: exige cartão.
+- Vida Nova: +30 dias, acesso até 05/02/2027.
+- Telas Visão geral e Assinatura (sem cartão e com dias grátis) conferidas em produção com dados simulados só no navegador. /platform (lista, ficha, dar dias) conferido de verdade.
+- 3 imagens de anúncio e legendas em inglês trocadas para "2 cultos grátis" (`_videos/Criativos`; antigas em `campanha-reels-2026-09/antigos-mes-gratis`).
+
+**Falta:**
 1. **Cadastro real completo:** o Johnny cadastra uma igreja de teste e guarda um cartão; conferir `free_payment_method`/`free_plan` no banco e o evento em `billing_events`; cancelar antes da cobrança. A 1ª cobrança real e o e-mail de aviso também nunca aconteceram.
-2. **Telas no navegador** (só pela extensão Claude in Chrome): aba Assinatura, Visão geral, transmissão sem cartão, /platform.
-3. **Guia PDF das igrejas** (`docs/guia-igrejas-pt/guia.html`, linha ~558) ainda fala em "mês grátis"; refazer o PDF. Conferir também os criativos de anúncio.
-4. **Vida Nova** vence em 06/01/2027 e só fez 2 testes curtos (06/12): o Johnny decide se dá cultos ou dias.
-5. `docs/comparativo-precos-2026-12-17.html` está fora do git desde antes desta sessão; não foi mexido.
+2. **Transmissão sem cartão:** a mensagem ao clicar em "Entrar no ar" não foi vista na tela (conferir junto com o item 1).
+3. **Vídeos de anúncio** (pt/en/es): os prontos ainda falam e mostram "Primeiro mês grátis" (tela final: "Sem cartão"). Não publicar até refazer narração, legenda e tela final (`creatives.json`, `endcard*.html`, `build*.sh`).
+4. `docs/comparativo-precos-2026-12-17.html` está fora do git desde antes desta sessão; não foi mexido.
 
 ### 36.5 Se precisar desfazer
 Primeiro voltar o cadastro para 1 mês: reaplicar o `create_church` da 0009. A API nova aceita os dois modelos. **Não** voltar a API antiga com a 0024 aplicada: ela não conhece `free_services` e deixaria igreja nova de graça para sempre. A 0023 pode ficar.
